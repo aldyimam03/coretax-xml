@@ -2,3 +2,4 @@
 /.phpunit.cache/
 /.superpowers/
 composer.lock
+/.phpunit.result.cache
