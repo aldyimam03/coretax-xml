@@ -57,6 +57,19 @@ final class DecimalTest extends TestCase
         Decimal::of('1.00000000009');
     }
 
+    public function test_newline_di_akhir_angka_ditolak_sebagai_invalidargument(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Decimal::of("5\n");
+    }
+
+    public function test_skala_xml_adalah_satu_sumber_dengan_calculator(): void
+    {
+        $this->assertSame(Decimal::XML_SCALE, \CoretaxXml\Calculator::ROUND_SCALE);
+        $this->assertSame(2, Decimal::XML_SCALE);
+    }
+
     public function test_scale_dan_tostring_eksak(): void
     {
         $this->assertSame(0, Decimal::of('12.00')->scale());

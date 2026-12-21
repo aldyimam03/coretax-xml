@@ -7,7 +7,7 @@ namespace CoretaxXml;
 final class Calculator
 {
     /** Pembulatan sementara (half-up, 2 desimal); verifikasi dengan impor nyata ke Coretax. */
-    public const ROUND_SCALE = 2;
+    public const ROUND_SCALE = Decimal::XML_SCALE;
 
     public static function lineAmounts(GoodService $g): LineAmounts
     {

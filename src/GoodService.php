@@ -6,8 +6,6 @@ namespace CoretaxXml;
 
 final class GoodService
 {
-    public ?LineAmounts $manual = null;
-
     private function __construct(
         public readonly string $opt,
         public readonly string $code,
@@ -18,6 +16,7 @@ final class GoodService
         public readonly Decimal $discount,
         public readonly Decimal $vatRate,
         public readonly Decimal $stlgRate,
+        public readonly ?LineAmounts $manual = null,
     ) {
     }
 
@@ -48,14 +47,22 @@ final class GoodService
     /** Angka dari sistem akuntansi sendiri; Validator membandingkannya dengan hasil hitung. */
     public function withAmounts(string|int $taxBase, string|int $otherTaxBase, string|int $vat, string|int $stlg): self
     {
-        $copy = clone $this;
-        $copy->manual = new LineAmounts(
-            Decimal::of($taxBase),
-            Decimal::of($otherTaxBase),
-            Decimal::of($vat),
-            Decimal::of($stlg),
+        return new self(
+            $this->opt,
+            $this->code,
+            $this->name,
+            $this->unit,
+            $this->price,
+            $this->qty,
+            $this->discount,
+            $this->vatRate,
+            $this->stlgRate,
+            new LineAmounts(
+                Decimal::of($taxBase),
+                Decimal::of($otherTaxBase),
+                Decimal::of($vat),
+                Decimal::of($stlg),
+            ),
         );
-
-        return $copy;
     }
 }

@@ -32,8 +32,16 @@ final class Validator
             $errors[] = sprintf('Jumlah faktur (%d) melebihi batas 1.000 per file.', $count);
         }
 
+        $seen = [];
         foreach (array_values($invoices) as $i => $invoice) {
-            array_push($errors, ...self::invoice($i + 1, $invoice));
+            $no = $i + 1;
+            $id = spl_object_id($invoice);
+            if (isset($seen[$id])) {
+                $errors[] = "Faktur ke-{$no}: objek faktur yang sama sudah ditambahkan sebagai faktur ke-{$seen[$id]}.";
+                continue;
+            }
+            $seen[$id] = $no;
+            array_push($errors, ...self::invoice($no, $invoice));
         }
 
         return $errors;
@@ -48,6 +56,9 @@ final class Validator
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $inv->date);
         if ($date === false || $date->format('Y-m-d') !== $inv->date) {
             $e[] = "{$p}: tanggal \"{$inv->date}\" tidak valid, gunakan format YYYY-MM-DD.";
+        }
+        if ($inv->opt !== 'Normal') {
+            $e[] = "{$p}: TaxInvoiceOpt \"{$inv->opt}\" tidak didukung (hanya Normal).";
         }
         if (!preg_match('/^\d{2}$/D', $inv->trxCode)) {
             $e[] = "{$p}: kode transaksi \"{$inv->trxCode}\" harus 2 digit.";
@@ -74,8 +85,9 @@ final class Validator
             $texts['BuyerTin'] = $inv->buyerTin;
         }
         foreach ($texts as $field => $value) {
-            if (self::hasInvalidXmlChars($value)) {
-                $e[] = "{$p}: {$field} mengandung karakter kontrol yang tidak valid untuk XML.";
+            $problem = self::xmlProblem($value);
+            if ($problem !== null) {
+                $e[] = "{$p}: {$field} {$problem}.";
             }
         }
 
@@ -83,7 +95,12 @@ final class Validator
             $e[] = "{$p}: tidak ada barang/jasa.";
         }
         foreach ($inv->items as $j => $item) {
-            array_push($e, ...self::item("{$p}, barang ke-" . ($j + 1), $item));
+            $ip = "{$p}, barang ke-" . ($j + 1);
+            if (!$item instanceof GoodService) {
+                $e[] = "{$ip}: bukan objek GoodService.";
+                continue;
+            }
+            array_push($e, ...self::item($ip, $item));
         }
 
         return $e;
@@ -95,8 +112,14 @@ final class Validator
         $e = [];
         $zero = Decimal::of(0);
 
-        if (self::hasInvalidXmlChars($g->name) || self::hasInvalidXmlChars($g->unit) || self::hasInvalidXmlChars($g->code) || self::hasInvalidXmlChars($g->opt)) {
-            $e[] = "{$p}: nama/satuan/kode/opt mengandung karakter kontrol yang tidak valid untuk XML.";
+        foreach (['nama' => $g->name, 'satuan' => $g->unit, 'kode' => $g->code, 'opt' => $g->opt] as $label => $text) {
+            $problem = self::xmlProblem($text);
+            if ($problem !== null) {
+                $e[] = "{$p}: {$label} {$problem}.";
+            }
+        }
+        if (!in_array($g->opt, ['A', 'B'], true)) {
+            $e[] = "{$p}: opt \"{$g->opt}\" harus A (barang) atau B (jasa).";
         }
         if ($g->price->compare($zero) <= 0) {
             $e[] = "{$p}: harga harus lebih dari 0.";
@@ -112,8 +135,8 @@ final class Validator
             $e[] = sprintf('%s: diskon (%s) melebihi harga × qty (%s).', $p, $g->discount->toXml(), $gross->toXml());
         }
         foreach (['harga' => $g->price, 'qty' => $g->qty, 'diskon' => $g->discount, 'tarif PPnBM' => $g->stlgRate] as $label => $value) {
-            if ($value->scale() > 2) {
-                $e[] = sprintf('%s: %s (%s) maksimal 2 desimal.', $p, $label, $value);
+            if ($value->scale() > Decimal::XML_SCALE) {
+                $e[] = sprintf('%s: %s (%s) maksimal %d desimal.', $p, $label, $value, Decimal::XML_SCALE);
             }
         }
         // bandingkan nilai eksak, bukan hasil pembulatan toXml(): 12.001 bukan 12
@@ -142,7 +165,7 @@ final class Validator
                 'STLG' => [$g->manual->stlg, $a->stlg],
             ];
             foreach ($pairs as $label => [$manual, $computed]) {
-                if ($manual->round(Calculator::ROUND_SCALE)->compare($computed) !== 0) {
+                if ($manual->compare($computed) !== 0) {
                     $e[] = sprintf(
                         '%s: angka manual %s (%s) tidak sama dengan hasil hitung (%s).',
                         $p, $label, $manual->toXml(), $computed->toXml(),
@@ -159,9 +182,16 @@ final class Validator
         return sprintf('%s "%s" tidak valid: harus 16 digit angka, tulis 16 digit tanpa pemisah (titik, strip, atau spasi).', $label, $value);
     }
 
-    /** Karakter kontrol yang dilarang XML 1.0, atau UTF-8 rusak (preg_match mengembalikan false). */
-    private static function hasInvalidXmlChars(string $s): bool
+    /** Alasan teks tidak boleh masuk XML 1.0, atau null bila aman. */
+    private static function xmlProblem(string $s): ?string
     {
-        return preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', $s) !== 0;
+        if (preg_match('//u', $s) !== 1) {
+            return 'bukan UTF-8 yang valid';
+        }
+        if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', $s) === 1) {
+            return 'mengandung karakter kontrol yang tidak valid untuk XML';
+        }
+
+        return null;
     }
 }

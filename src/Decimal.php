@@ -11,6 +11,9 @@ final class Decimal
 {
     private const SCALE = 10;
 
+    /** Jumlah desimal di file XML; satu-satunya sumber skala pembulatan. */
+    public const XML_SCALE = 2;
+
     private function __construct(private readonly string $value)
     {
     }
@@ -18,7 +21,7 @@ final class Decimal
     public static function of(string|int $v): self
     {
         $s = (string) $v;
-        if (!preg_match('/^-?\d+(\.\d+)?$/', $s)) {
+        if (!preg_match('/^-?\d+(\.\d+)?$/D', $s)) {
             throw new InvalidArgumentException("Bukan angka desimal yang valid: \"{$s}\"");
         }
         if (strlen(substr(strrchr('.' . $s, '.'), 1)) > self::SCALE) {
@@ -89,10 +92,10 @@ final class Decimal
         return str_starts_with($this->value, '-');
     }
 
-    /** Bulat tanpa desimal; pecahan hingga 2 desimal tanpa nol di belakang. */
+    /** Bulat tanpa desimal; pecahan hingga XML_SCALE desimal tanpa nol di belakang. */
     public function toXml(): string
     {
-        return $this->round(2)->value;
+        return $this->round(self::XML_SCALE)->value;
     }
 
     private static function normalize(string $v): string

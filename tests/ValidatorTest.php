@@ -28,6 +28,12 @@ final class ValidatorTest extends TestCase
         $this->assertSame([], Validator::validate(self::TIN, [$this->invoice()]));
     }
 
+    /** @return list<TaxInvoice> n objek berbeda (objek yang sama dua kali dilaporkan sebagai error). */
+    private function invoices(int $n): array
+    {
+        return array_map(fn (): TaxInvoice => $this->invoice(), range(1, $n));
+    }
+
     public function test_diskon_melebihi_harga_kali_qty(): void
     {
         $bad = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
@@ -50,9 +56,9 @@ final class ValidatorTest extends TestCase
 
     public function test_batas_seribu_faktur(): void
     {
-        $this->assertSame([], Validator::validate(self::TIN, array_fill(0, 1000, $this->invoice())));
+        $this->assertSame([], Validator::validate(self::TIN, $this->invoices(1000)));
 
-        $errors = Validator::validate(self::TIN, array_fill(0, 1001, $this->invoice()));
+        $errors = Validator::validate(self::TIN, $this->invoices(1001));
 
         $this->assertCount(1, $errors);
         $this->assertStringContainsString('1001', $errors[0]);
@@ -202,6 +208,80 @@ final class ValidatorTest extends TestCase
             ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
 
         $this->assertCount(4, Validator::validate(self::TIN, [$inv]));
+    }
+
+    public function test_angka_manual_dengan_selisih_sekecil_apa_pun_ditolak(): void
+    {
+        $g = GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1)
+            ->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '110.004', stlg: '0');
+
+        $errors = Validator::validate(self::TIN, [$this->invoiceWith($g)]);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('angka manual VAT', $errors[0]);
+    }
+
+    public function test_item_bukan_goodservice_dilaporkan_bukan_typeerror(): void
+    {
+        $inv = $this->invoice();
+        $inv->items[] = new \stdClass();
+
+        $errors = Validator::validate(self::TIN, [$inv]);
+
+        $this->assertSame(['Faktur ke-1, barang ke-2: bukan objek GoodService.'], $errors);
+    }
+
+    public function test_objek_faktur_yang_sama_ditambahkan_dua_kali_dilaporkan(): void
+    {
+        $inv = $this->invoice();
+
+        $errors = Validator::validate(self::TIN, [$inv, $inv]);
+
+        $this->assertSame(['Faktur ke-2: objek faktur yang sama sudah ditambahkan sebagai faktur ke-1.'], $errors);
+    }
+
+    public function test_u_fffe_ditolak_dan_utf8_rusak_dilaporkan_sebagai_utf8(): void
+    {
+        $mk = fn (string $name): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, name: $name)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $fffe = Validator::validate(self::TIN, [$mk("A\u{FFFE}B")]);
+        $rusak = Validator::validate(self::TIN, [$mk("A\xC3\x28B")]);
+
+        $this->assertStringContainsString('karakter kontrol', implode("\n", $fffe));
+        $this->assertStringContainsString('UTF-8', implode("\n", $rusak));
+        $this->assertStringNotContainsString('karakter kontrol', implode("\n", $rusak));
+    }
+
+    public function test_opt_barang_jasa_dan_opt_faktur_divalidasi(): void
+    {
+        $item = fn (string $opt): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Jasa', unit: 'UM.0033', price: 1000, qty: 1, opt: $opt);
+
+        $this->assertSame([], Validator::validate(self::TIN, [$item('B')]));
+        $this->assertStringContainsString('opt', implode("\n", Validator::validate(self::TIN, [$item('Z')])));
+
+        $lain = TaxInvoice::make(date: '2026-12-21', trxCode: '04', opt: 'Lain')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+        $this->assertStringContainsString('TaxInvoiceOpt', implode("\n", Validator::validate(self::TIN, [$lain])));
+    }
+
+    public function test_goodservice_tidak_bisa_diubah_dari_luar(): void
+    {
+        $g = GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+        $dengan = $g->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '110', stlg: '0');
+
+        $this->assertNull($g->manual);
+        $this->assertNotNull($dengan->manual);
+
+        $this->expectException(\Error::class);
+        $dengan->manual = null; // @phpstan-ignore-line
     }
 
     private function invoiceWith(GoodService $g): TaxInvoice

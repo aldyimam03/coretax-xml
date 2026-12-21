@@ -43,12 +43,12 @@ Yang dihitung otomatis dari harga, qty, dan diskon: `TaxBase`, `OtherTaxBase`, `
 
 ## Yang divalidasi
 
-TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0 atau 11 (nilai seperti 12.001 ditolak), dan karakter kontrol atau UTF-8 rusak di semua field teks.
+TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0 atau 11 (nilai seperti 12.001 ditolak), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung.
 
 ## Belum didukung (v0.1)
 
 - **DPP Nilai Lain dan tarif PPN 12**: belum ada contoh resmi DJP untuk strukturnya. Tarif 12 dilaporkan sebagai error "belum didukung", bukan dihitung diam-diam.
-- Retur faktur, faktur masukan, bukti potong, dan SPT.
+- Retur faktur, faktur pengganti (`TaxInvoiceOpt` selain `Normal`), faktur masukan, bukti potong, dan SPT.
 - Daftar kode transaksi dan kode fasilitas yang sah (sementara hanya dicek formatnya).
 - Pembulatan: sementara half-up ke 2 desimal; belum diverifikasi dengan impor nyata.
 
