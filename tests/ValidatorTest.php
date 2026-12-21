@@ -289,6 +289,60 @@ final class ValidatorTest extends TestCase
         $this->assertStringContainsString('satuan', implode("\n", Validator::validate(self::TIN, [$mk('Barang', 'kg')])));
     }
 
+    public function test_bruto_melebihi_dua_puluh_digit_ditolak(): void
+    {
+        $mk = fn (string $harga, int $qty): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '07')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: $harga, qty: $qty);
+
+        $this->assertSame([], Validator::validate(self::TIN, [$mk(str_repeat('9', 19), 1)]));
+        $this->assertStringContainsString('melebihi', implode("\n", Validator::validate(self::TIN, [$mk(str_repeat('9', 20), 10)])));
+    }
+
+    public function test_tahun_custom_doc_month_year_wajar(): void
+    {
+        $mk = fn (string $bulanTahun): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04', customDocMonthYear: $bulanTahun)
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        foreach (['122026', '121900', '012100'] as $ok) {
+            $this->assertSame([], Validator::validate(self::TIN, [$mk($ok)]), $ok);
+        }
+        foreach (['120000', '121899', '121000'] as $buruk) {
+            $this->assertStringContainsString('CustomDocMonthYear', implode("\n", Validator::validate(self::TIN, [$mk($buruk)])), $buruk);
+        }
+    }
+
+    public function test_email_wajib_berdomain_dan_satu_alamat(): void
+    {
+        $mk = fn (string $email): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, email: $email)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        foreach (['a@b.co', 'nama.baru+tag@sub.contoh.id'] as $ok) {
+            $this->assertSame([], Validator::validate(self::TIN, [$mk($ok)]), $ok);
+        }
+        foreach (['a@b', 'a@b.co,c@d.co', 'a@b.co;c@d.co', 'a b@c.co', '@b.co', 'a@.co'] as $buruk) {
+            $this->assertStringContainsString('BuyerEmail', implode("\n", Validator::validate(self::TIN, [$mk($buruk)])), $buruk);
+        }
+    }
+
+    public function test_spasi_unicode_saja_dianggap_kosong(): void
+    {
+        $nbsp = "\u{00A0}\u{3000}\u{200B}";
+        $mk = fn (string $nama): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: $nama, unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertStringContainsString('nama barang', implode("\n", Validator::validate(self::TIN, [$mk($nbsp)])));
+        $this->assertStringContainsString('nomor dokumen pembeli', implode("\n", Validator::validate(self::TIN, [$this->nonTin(no: $nbsp)])));
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('Kopi Ö')]));
+    }
+
     public function test_validationexception_membawa_daftar_error(): void
     {
         $e = new ValidationException(['a', 'b']);

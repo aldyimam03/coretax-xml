@@ -5,6 +5,9 @@
 - `examples/`: contoh XML hasil library (kode 04 dan pembeli paspor) dengan data dummy, dijaga tetap sinkron oleh tes.
 - README: badge (CI, versi Packagist, PHP, lisensi), bagian "Contoh hasil XML", catatan ekstensi PHP.
 - CI: ringkasan coverage (`--coverage-text`) di satu kombinasi; belum ada badge coverage karena butuh layanan eksternal.
+- **Perbaikan:** `Decimal::round()` dengan skala sangat besar (mis. 2 miliar) bisa menghabiskan memori (fatal error). Skala kini harus 0 sampai 10.
+- `Decimal::of()` menolak input lebih dari 64 karakter, dan `Decimal::integerDigits()` ditambahkan. `Safe::text()` memotong dulu sebelum memproses string.
+- Validasi: harga × qty maksimal 20 digit bulat; tahun `CustomDocMonthYear` 1900 sampai 2999; `BuyerEmail` wajib berdomain bertitik dan satu alamat (`a@b` dan `a@b.co;c@d.co` ditolak); nama barang dan nomor dokumen pembeli berisi spasi Unicode saja dianggap kosong.
 
 ## v0.2.4
 

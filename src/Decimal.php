@@ -17,6 +17,9 @@ final class Decimal
     /** Batas digit bagian bulat (Rp 10^20 jauh di atas nilai faktur mana pun). */
     public const MAX_INT_DIGITS = 20;
 
+    /** Panjang teks input maksimal (20 digit bulat + titik + 10 desimal + tanda, dengan sedikit ruang untuk nol di depan). */
+    public const MAX_INPUT_LENGTH = 64;
+
     private function __construct(private readonly string $value)
     {
     }
@@ -24,6 +27,9 @@ final class Decimal
     public static function of(string|int $v): self
     {
         $s = (string) $v;
+        if (strlen($s) > self::MAX_INPUT_LENGTH) {
+            throw new InvalidArgumentException('Input terlalu panjang (maksimal ' . self::MAX_INPUT_LENGTH . ' karakter): "' . Safe::text($s) . '"');
+        }
         if (!preg_match('/^-?\d+(\.\d+)?$/D', $s)) {
             throw new InvalidArgumentException('Bukan angka desimal yang valid: "' . Safe::text($s) . '"');
         }
@@ -53,6 +59,7 @@ final class Decimal
         return new self(self::normalize(bcmul($this->value, $o->value, self::SCALE)));
     }
 
+    /** @throws \DivisionByZeroError bila pembagi nol (perilaku standar PHP). */
     public function div(self $o): self
     {
         return new self(self::normalize(bcdiv($this->value, $o->value, self::SCALE)));
@@ -67,8 +74,8 @@ final class Decimal
     /** Pembulatan half away from zero. */
     public function round(int $scale = 2): self
     {
-        if ($scale < 0) {
-            throw new InvalidArgumentException('Skala pembulatan tidak boleh negatif.');
+        if ($scale < 0 || $scale > self::SCALE) {
+            throw new InvalidArgumentException('Skala pembulatan harus antara 0 dan ' . self::SCALE . '.');
         }
 
         $half = '0.' . str_repeat('0', $scale) . '5';
@@ -96,6 +103,12 @@ final class Decimal
     public function __toString(): string
     {
         return $this->value;
+    }
+
+    /** Jumlah digit bagian bulat (tanpa nol di depan; 0 untuk nilai di bawah 1). */
+    public function integerDigits(): int
+    {
+        return strlen(ltrim(explode('.', ltrim($this->value, '-'))[0], '0'));
     }
 
     public function isNegative(): bool

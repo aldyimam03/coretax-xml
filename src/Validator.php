@@ -92,10 +92,10 @@ final class Validator
             }
         }
 
-        if ($inv->customDocMonthYear !== '' && !preg_match('/^(0[1-9]|1[0-2])\d{4}$/D', $inv->customDocMonthYear)) {
+        if ($inv->customDocMonthYear !== '' && !preg_match('/^(0[1-9]|1[0-2])(19\d{2}|2\d{3})$/D', $inv->customDocMonthYear)) {
             $e[] = sprintf('%s: CustomDocMonthYear "%s" harus bulan+tahun MMYYYY (mis. 122024).', $p, Safe::text($inv->customDocMonthYear));
         }
-        if ($inv->buyerEmail !== '' && !preg_match('/^[^\s@]+@[^\s@]+$/D', $inv->buyerEmail)) {
+        if ($inv->buyerEmail !== '' && !preg_match('/^[^\s@,;]+@[^\s@,;.]+(\.[^\s@,;.]+)+$/D', $inv->buyerEmail)) {
             $e[] = sprintf('%s: BuyerEmail "%s" bukan format email.', $p, Safe::text($inv->buyerEmail));
         }
 
@@ -139,7 +139,7 @@ final class Validator
             if ($inv->buyerIdtku !== '000000') {
                 $e[] = "{$p}: ID TKU pembeli harus 000000 untuk jenis ID {$inv->buyerDocument}.";
             }
-            if (trim($inv->buyerDocumentNumber) === '') {
+            if (self::isBlank($inv->buyerDocumentNumber)) {
                 $e[] = "{$p}: nomor dokumen pembeli wajib diisi untuk jenis ID {$inv->buyerDocument}.";
             }
         }
@@ -165,7 +165,7 @@ final class Validator
         if (!in_array($g->opt, ['A', 'B'], true)) {
             $e[] = sprintf('%s: opt "%s" harus A (barang) atau B (jasa).', $p, Safe::text($g->opt));
         }
-        if (trim($g->name) === '') {
+        if (self::isBlank($g->name)) {
             $e[] = "{$p}: nama barang wajib diisi.";
         }
         if (!preg_match('/^UM\.\d{4}$/D', $g->unit)) {
@@ -183,6 +183,9 @@ final class Validator
         $gross = $g->price->mul($g->qty);
         if ($g->discount->compare($gross) > 0) {
             $e[] = sprintf('%s: diskon (%s) melebihi harga × qty (%s).', $p, $g->discount->toXml(), $gross->toXml());
+        }
+        if ($gross->integerDigits() > Decimal::MAX_INT_DIGITS) {
+            $e[] = sprintf('%s: harga × qty melebihi %d digit.', $p, Decimal::MAX_INT_DIGITS);
         }
         foreach (['harga' => $g->price, 'qty' => $g->qty, 'diskon' => $g->discount, 'tarif PPnBM' => $g->stlgRate] as $label => $value) {
             if ($value->scale() > Decimal::XML_SCALE) {
@@ -229,6 +232,12 @@ final class Validator
         }
 
         return $e;
+    }
+
+    /** Kosong atau hanya spasi (termasuk spasi Unicode seperti NBSP) dan karakter tak tampak. */
+    private static function isBlank(string $s): bool
+    {
+        return preg_match('/^[\s\p{Z}\p{C}]*$/u', $s) === 1;
     }
 
     private static function tinMessage(string $label, string $value): string

@@ -106,6 +106,35 @@ final class DecimalTest extends TestCase
         Decimal::of(5)->round(-1);
     }
 
+    public function test_skala_pembulatan_di_atas_presisi_ditolak_bukan_menghabiskan_memori(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Decimal::of(5)->round(2_000_000_000);
+    }
+
+    public function test_input_terlalu_panjang_ditolak_sebelum_diproses(): void
+    {
+        $this->assertSame('1', Decimal::of('0001')->toXml()); // nol di depan wajar tetap diterima
+
+        $this->expectException(InvalidArgumentException::class);
+        Decimal::of(str_repeat('0', 70) . '1');
+    }
+
+    public function test_pembagian_nol_melempar_divisionbyzeroerror_standar_php(): void
+    {
+        $this->expectException(\DivisionByZeroError::class);
+
+        Decimal::of(5)->div(Decimal::of(0));
+    }
+
+    public function test_jumlah_digit_bagian_bulat(): void
+    {
+        $this->assertSame(0, Decimal::of(0)->integerDigits());
+        $this->assertSame(3, Decimal::of('123.45')->integerDigits());
+        $this->assertSame(21, Decimal::of(str_repeat('9', 20))->mul(Decimal::of(10))->integerDigits());
+    }
+
     public function test_scale_dan_tostring_eksak(): void
     {
         $this->assertSame(0, Decimal::of('12.00')->scale());
