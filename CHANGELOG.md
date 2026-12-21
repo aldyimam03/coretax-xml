@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.2
+
+- **Perbaikan penting:** angka bulat 11 digit ke atas (mulai Rp 10 miliar), misalnya `price: 12345678901`, ditolak sebagai "terlalu banyak desimal". Bug ini ada di semua rilis sebelumnya.
+- Angka manual (`withAmounts`) yang negatif ditolak untuk semua kode transaksi.
+- Pesan error tidak lagi memuat karakter kontrol (CRLF dll.) dan dipotong 40 karakter per nilai.
+- `Decimal` dibatasi 20 digit bagian bulat dengan pesan yang jelas.
+- Validasi tambahan: tahun faktur minimal 1900, karakter kontrol C1 (U+007F sampai U+009F), `CustomDocMonthYear` harus `MMYYYY`, format `BuyerEmail`, nomor dokumen pembeli berisi spasi saja dianggap kosong.
+- Kunci non-integer pada `TaxInvoice::$items` tidak lagi memicu `TypeError`.
+
 ## v0.2.1
 
 - **Perbaikan:** negara pembeli default sebelumnya `IND` (kode untuk India, disalin dari contoh XML DJP). Kini `IDN` (Indonesia), sesuai daftar kode negara resmi di template DJP v1.6.1.

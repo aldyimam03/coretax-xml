@@ -203,6 +203,78 @@ final class ValidatorTest extends TestCase
         $this->assertStringContainsString('22 digit', implode("\n", Validator::validate(self::TIN, [$inv])));
     }
 
+    public function test_nominal_manual_negatif_ditolak_untuk_semua_kode(): void
+    {
+        $g = fn (string $tb, string $vat): GoodService => GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1)
+            ->withAmounts(taxBase: $tb, otherTaxBase: '1000', vat: $vat, stlg: '0');
+
+        $vatNegatif = implode("\n", Validator::validate(self::TIN, [$this->invoiceWith($g('1000', '-500'), '07')]));
+        $dppNegatif = implode("\n", Validator::validate(self::TIN, [$this->invoiceWith($g('-1000', '110'), '07')]));
+
+        $this->assertStringContainsString('negatif', $vatNegatif);
+        $this->assertStringContainsString('negatif', $dppNegatif);
+    }
+
+    public function test_pesan_error_tidak_memuat_karakter_kontrol_dan_dipotong(): void
+    {
+        $inv = TaxInvoice::make(date: "2026-12-21\r\nFAKE", trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: "1234\r\nFAKE LOG LINE", idtku: self::IDTKU, country: str_repeat('X', 5000))
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $errors = Validator::validate("9\x01", [$inv]);
+
+        $this->assertGreaterThanOrEqual(3, count($errors));
+        foreach ($errors as $pesan) {
+            $this->assertSame(0, preg_match('/[^\x20-\x7E]/', $pesan), $pesan);
+            $this->assertLessThan(300, strlen($pesan));
+        }
+    }
+
+    public function test_tahun_tidak_masuk_akal_ditolak(): void
+    {
+        $this->assertSame([], Validator::validate(self::TIN, [$this->invoice(date: '2026-12-21')]));
+        $this->assertCount(1, Validator::validate(self::TIN, [$this->invoice(date: '0000-01-01')]));
+        $this->assertCount(1, Validator::validate(self::TIN, [$this->invoice(date: '1899-12-31')]));
+    }
+
+    public function test_karakter_kontrol_c1_ditolak(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, name: "A\u{0085}B")
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertStringContainsString('karakter kontrol', implode("\n", Validator::validate(self::TIN, [$inv])));
+    }
+
+    public function test_custom_doc_month_year_dan_email_diperiksa_formatnya(): void
+    {
+        $mk = fn (string $bulanTahun, string $email): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04', customDocMonthYear: $bulanTahun)
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, email: $email)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('122024', 'a@b.co')]));
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('', '')]));
+        $this->assertStringContainsString('CustomDocMonthYear', implode("\n", Validator::validate(self::TIN, [$mk('abc', '')])));
+        $this->assertStringContainsString('CustomDocMonthYear', implode("\n", Validator::validate(self::TIN, [$mk('132024', '')])));
+        $this->assertStringContainsString('BuyerEmail', implode("\n", Validator::validate(self::TIN, [$mk('', 'bukan email')])));
+    }
+
+    public function test_nomor_dokumen_pembeli_spasi_saja_dianggap_kosong(): void
+    {
+        $this->assertStringContainsString('nomor dokumen pembeli', implode("\n", Validator::validate(self::TIN, [$this->nonTin(no: '   ')])));
+    }
+
+    public function test_kunci_items_non_integer_tidak_memicu_typeerror(): void
+    {
+        $inv = $this->invoice();
+        $inv->items = ['abc' => $inv->items[0], 'x' => new \stdClass()];
+
+        $this->assertSame(['Faktur ke-1, barang ke-2: bukan objek GoodService.'], Validator::validate(self::TIN, [$inv]));
+    }
+
     public function test_validationexception_membawa_daftar_error(): void
     {
         $e = new ValidationException(['a', 'b']);

@@ -66,6 +66,12 @@ Semua angka dibulatkan komersial (half-up) ke 2 desimal. Barang mewah: pakai kod
 
 TIN penjual 16 digit (tanpa titik/strip); pembeli ber-NPWP/NIK (`TIN`) pakai `buyer()` dengan ID TKU 22 digit, sedangkan pembeli tanpa NPWP (`National ID`, `Passport`, `Other ID`) pakai `buyerWithoutTin()` (NPWP diisi 16 nol dan ID TKU `000000`, nomor dokumen wajib, aturan DJP); kode negara pembeli dicek terhadap referensi DJP (Indonesia = `IDN`), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
 
+## Keamanan dan pesan error
+
+- XML ditulis lewat `XMLWriter` bawaan PHP (karakter `& < > "` di-escape otomatis); karakter kontrol XML (termasuk U+0080 sampai U+009F) dan UTF-8 rusak ditolak.
+- Pesan error hanya memuat ASCII tercetak dan dipotong 40 karakter per nilai, jadi aman untuk log. Nilai identitas (NPWP, ID TKU) **tidak** disamarkan: pesan itu untuk developer yang memperbaiki datanya. Kalau pesan ditampilkan di halaman web, tetap lewatkan `htmlspecialchars()`.
+- Batas yang diterapkan: 1.000 faktur per file, tahun faktur minimal 1900, angka maksimal 20 digit bulat dan 2 desimal. Tidak ada batas jumlah barang per faktur atau panjang teks, karena DJP tidak menyebutkan batas itu di template yang kami baca.
+
 ## Belum didukung (v0.1)
 
 - **Kode transaksi 02, 03, 05, 06, 08**: dihitung dengan DPP = harga (tanpa 11/12). Untuk besaran tertentu (05) atau DPP lain, hitung sendiri dan pasang lewat `withAmounts()`.

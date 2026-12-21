@@ -70,6 +70,35 @@ final class DecimalTest extends TestCase
         $this->assertSame(2, Decimal::XML_SCALE);
     }
 
+    public function test_bilangan_bulat_besar_bukan_dianggap_banyak_desimal(): void
+    {
+        // regresi: 11 digit ke atas (mulai Rp 10 miliar) pernah ditolak sebagai "terlalu banyak desimal"
+        $this->assertSame('12345678901', Decimal::of('12345678901')->toXml());
+        $this->assertSame('12345678901', Decimal::of(12345678901)->toXml());
+        $this->assertSame('99999999999.99', Decimal::of('99999999999.99')->toXml());
+    }
+
+    public function test_batas_dua_puluh_digit_bagian_bulat(): void
+    {
+        $this->assertSame(str_repeat('9', 20), Decimal::of(str_repeat('9', 20))->toXml());
+
+        $this->expectException(InvalidArgumentException::class);
+        Decimal::of(str_repeat('9', 21));
+    }
+
+    public function test_pesan_error_decimal_disanitasi_dan_dipotong(): void
+    {
+        foreach (["1\r\nFAKE LOG", "x\x01y", str_repeat('A', 5000)] as $buruk) {
+            try {
+                Decimal::of($buruk);
+                $this->fail('harus melempar');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame(0, preg_match('/[^\x20-\x7E]/', $e->getMessage()));
+                $this->assertLessThan(120, strlen($e->getMessage()));
+            }
+        }
+    }
+
     public function test_scale_dan_tostring_eksak(): void
     {
         $this->assertSame(0, Decimal::of('12.00')->scale());

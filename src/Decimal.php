@@ -14,6 +14,9 @@ final class Decimal
     /** Jumlah desimal di file XML; satu-satunya sumber skala pembulatan. */
     public const XML_SCALE = 2;
 
+    /** Batas digit bagian bulat (Rp 10^20 jauh di atas nilai faktur mana pun). */
+    public const MAX_INT_DIGITS = 20;
+
     private function __construct(private readonly string $value)
     {
     }
@@ -22,10 +25,14 @@ final class Decimal
     {
         $s = (string) $v;
         if (!preg_match('/^-?\d+(\.\d+)?$/D', $s)) {
-            throw new InvalidArgumentException("Bukan angka desimal yang valid: \"{$s}\"");
+            throw new InvalidArgumentException('Bukan angka desimal yang valid: "' . Safe::text($s) . '"');
         }
-        if (strlen(substr(strrchr('.' . $s, '.'), 1)) > self::SCALE) {
-            throw new InvalidArgumentException("Terlalu banyak desimal (maksimal " . self::SCALE . "): \"{$s}\"");
+        if (strlen(ltrim(explode('.', ltrim($s, '-'))[0], '0')) > self::MAX_INT_DIGITS) {
+            throw new InvalidArgumentException('Terlalu banyak digit bagian bulat (maksimal ' . self::MAX_INT_DIGITS . '): "' . Safe::text($s) . '"');
+        }
+        $dot = strpos($s, '.');
+        if ($dot !== false && strlen($s) - $dot - 1 > self::SCALE) {
+            throw new InvalidArgumentException('Terlalu banyak desimal (maksimal ' . self::SCALE . '): "' . Safe::text($s) . '"');
         }
 
         return new self(self::normalize(bcadd($s, '0', self::SCALE)));

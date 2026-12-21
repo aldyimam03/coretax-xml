@@ -60,17 +60,17 @@ final class Validator
         $e = [];
 
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $inv->date);
-        if ($date === false || $date->format('Y-m-d') !== $inv->date) {
-            $e[] = "{$p}: tanggal \"{$inv->date}\" tidak valid, gunakan format YYYY-MM-DD.";
+        if ($date === false || $date->format('Y-m-d') !== $inv->date || (int) $date->format('Y') < 1900) {
+            $e[] = sprintf('%s: tanggal "%s" tidak valid, gunakan format YYYY-MM-DD (tahun minimal 1900).', $p, Safe::text($inv->date));
         }
         if ($inv->opt !== 'Normal') {
-            $e[] = "{$p}: TaxInvoiceOpt \"{$inv->opt}\" tidak didukung (hanya Normal).";
+            $e[] = sprintf('%s: TaxInvoiceOpt "%s" tidak didukung (hanya Normal).', $p, Safe::text($inv->opt));
         }
         if (!preg_match('/^\d{2}$/D', $inv->trxCode)) {
-            $e[] = "{$p}: kode transaksi \"{$inv->trxCode}\" harus 2 digit.";
+            $e[] = sprintf('%s: kode transaksi "%s" harus 2 digit.', $p, Safe::text($inv->trxCode));
         }
         if (!preg_match('/^\d{22}$/D', $inv->sellerIdtku)) {
-            $e[] = "{$p}: ID TKU penjual \"{$inv->sellerIdtku}\" harus 22 digit.";
+            $e[] = sprintf('%s: ID TKU penjual "%s" harus 22 digit.', $p, Safe::text($inv->sellerIdtku));
         }
         array_push($e, ...self::buyer($p, $inv));
 
@@ -92,10 +92,17 @@ final class Validator
             }
         }
 
+        if ($inv->customDocMonthYear !== '' && !preg_match('/^(0[1-9]|1[0-2])\d{4}$/D', $inv->customDocMonthYear)) {
+            $e[] = sprintf('%s: CustomDocMonthYear "%s" harus bulan+tahun MMYYYY (mis. 122024).', $p, Safe::text($inv->customDocMonthYear));
+        }
+        if ($inv->buyerEmail !== '' && !preg_match('/^[^\s@]+@[^\s@]+$/D', $inv->buyerEmail)) {
+            $e[] = sprintf('%s: BuyerEmail "%s" bukan format email.', $p, Safe::text($inv->buyerEmail));
+        }
+
         if ($inv->items === []) {
             $e[] = "{$p}: tidak ada barang/jasa.";
         }
-        foreach ($inv->items as $j => $item) {
+        foreach (array_values($inv->items) as $j => $item) {
             $ip = "{$p}, barang ke-" . ($j + 1);
             if (!$item instanceof GoodService) {
                 $e[] = "{$ip}: bukan objek GoodService.";
@@ -117,13 +124,13 @@ final class Validator
     {
         $e = [];
         if (!in_array($inv->buyerDocument, self::BUYER_DOCUMENTS, true)) {
-            $e[] = sprintf('%s: jenis ID pembeli "%s" tidak dikenal (%s).', $p, $inv->buyerDocument, implode(', ', self::BUYER_DOCUMENTS));
+            $e[] = sprintf('%s: jenis ID pembeli "%s" tidak dikenal (%s).', $p, Safe::text($inv->buyerDocument), implode(', ', self::BUYER_DOCUMENTS));
         } elseif ($inv->buyerDocument === 'TIN') {
             if (!preg_match('/^\d{16}$/D', $inv->buyerTin)) {
                 $e[] = $p . ': ' . self::tinMessage('TIN pembeli', $inv->buyerTin);
             }
             if (!preg_match('/^\d{22}$/D', $inv->buyerIdtku)) {
-                $e[] = "{$p}: ID TKU pembeli \"{$inv->buyerIdtku}\" harus 22 digit.";
+                $e[] = sprintf('%s: ID TKU pembeli "%s" harus 22 digit.', $p, Safe::text($inv->buyerIdtku));
             }
         } else {
             if ($inv->buyerTin !== '0000000000000000') {
@@ -132,12 +139,12 @@ final class Validator
             if ($inv->buyerIdtku !== '000000') {
                 $e[] = "{$p}: ID TKU pembeli harus 000000 untuk jenis ID {$inv->buyerDocument}.";
             }
-            if ($inv->buyerDocumentNumber === '') {
+            if (trim($inv->buyerDocumentNumber) === '') {
                 $e[] = "{$p}: nomor dokumen pembeli wajib diisi untuk jenis ID {$inv->buyerDocument}.";
             }
         }
         if (!CountryCodes::isValid($inv->buyerCountry)) {
-            $e[] = "{$p}: kode negara pembeli \"{$inv->buyerCountry}\" tidak ada di referensi DJP (Indonesia = IDN).";
+            $e[] = sprintf('%s: kode negara pembeli "%s" tidak ada di referensi DJP (Indonesia = IDN).', $p, Safe::text($inv->buyerCountry));
         }
 
         return $e;
@@ -156,7 +163,7 @@ final class Validator
             }
         }
         if (!in_array($g->opt, ['A', 'B'], true)) {
-            $e[] = "{$p}: opt \"{$g->opt}\" harus A (barang) atau B (jasa).";
+            $e[] = sprintf('%s: opt "%s" harus A (barang) atau B (jasa).', $p, Safe::text($g->opt));
         }
         if ($g->price->compare($zero) <= 0) {
             $e[] = "{$p}: harga harus lebih dari 0.";
@@ -203,7 +210,9 @@ final class Validator
             'STLG' => [$g->manual->stlg, $computed?->stlg],
         ];
         foreach ($pairs as $label => [$manual, $expected]) {
-            if ($manual->scale() > Decimal::XML_SCALE) {
+            if ($manual->isNegative()) {
+                $e[] = sprintf('%s: angka manual %s (%s) tidak boleh negatif.', $p, $label, $manual);
+            } elseif ($manual->scale() > Decimal::XML_SCALE) {
                 $e[] = sprintf('%s: angka manual %s (%s) maksimal %d desimal.', $p, $label, $manual, Decimal::XML_SCALE);
             } elseif ($expected !== null && $manual->compare($expected) !== 0) {
                 $e[] = sprintf(
@@ -218,7 +227,7 @@ final class Validator
 
     private static function tinMessage(string $label, string $value): string
     {
-        return sprintf('%s "%s" tidak valid: harus 16 digit angka, tulis 16 digit tanpa pemisah (titik, strip, atau spasi).', $label, $value);
+        return sprintf('%s "%s" tidak valid: harus 16 digit angka, tulis 16 digit tanpa pemisah (titik, strip, atau spasi).', $label, Safe::text($value));
     }
 
     /** Alasan teks tidak boleh masuk XML 1.0, atau null bila aman. */
@@ -227,7 +236,7 @@ final class Validator
         if (preg_match('//u', $s) !== 1) {
             return 'bukan UTF-8 yang valid';
         }
-        if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', $s) === 1) {
+        if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{7F}-\x{9F}\x{FFFE}\x{FFFF}]/u', $s) === 1) {
             return 'mengandung karakter kontrol yang tidak valid untuk XML';
         }
 
