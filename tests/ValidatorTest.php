@@ -131,6 +131,79 @@ final class ValidatorTest extends TestCase
         $this->assertStringContainsString('2 error', $e->getMessage());
     }
 
+    /** @return array<string, array{string}> */
+    public static function tarifTidakEksak(): array
+    {
+        return ['12.001' => ['12.001'], '11.004' => ['11.004'], '0.004' => ['0.004'], '12.00 tetap belum didukung' => ['12.00']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('tarifTidakEksak')]
+    public function test_tarif_ppn_dibandingkan_nilai_eksak_bukan_hasil_pembulatan(string $rate): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1, vatRate: $rate);
+
+        $errors = Validator::validate(self::TIN, [$inv]);
+
+        $this->assertNotSame([], $errors);
+        $this->assertMatchesRegularExpression('/tidak didukung|belum didukung/', $errors[0]);
+    }
+
+    /** @return array<string, array{array<string, string|int>}> */
+    public static function lebihDariDuaDesimal(): array
+    {
+        return [
+            'harga 0.125' => [['price' => '0.125', 'qty' => 8]],
+            'harga 0.004' => [['price' => '0.004', 'qty' => 1]],
+            'qty 1.005' => [['price' => 1000, 'qty' => '1.005']],
+            'diskon 0.005' => [['price' => 1000, 'qty' => 1, 'discount' => '0.005']],
+            'tarif PPnBM 20.005' => [['price' => 1000, 'qty' => 1, 'stlgRate' => '20.005']],
+        ];
+    }
+
+    /** @param array<string, string|int> $args */
+    #[\PHPUnit\Framework\Attributes\DataProvider('lebihDariDuaDesimal')]
+    public function test_angka_lebih_dari_dua_desimal_ditolak(array $args): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(...['name' => 'Barang', 'unit' => 'UM.0001', ...$args]);
+
+        $errors = Validator::validate(self::TIN, [$inv]);
+
+        $this->assertNotSame([], $errors);
+        $this->assertStringContainsString('maksimal 2 desimal', implode("\n", $errors));
+    }
+
+    public function test_karakter_kontrol_di_semua_field_yang_ditulis(): void
+    {
+        $base = fn (string $opt = 'Normal', string $country = 'IND', string $itemOpt = 'A'): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04', opt: $opt)
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, country: $country)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1, opt: $itemOpt);
+
+        foreach ([$base(opt: "Nor\x01mal"), $base(country: "I\x01ND"), $base(itemOpt: "A\x01")] as $inv) {
+            $errors = Validator::validate(self::TIN, [$inv]);
+            $this->assertNotSame([], $errors);
+            $this->assertStringContainsString('karakter kontrol', implode("\n", $errors));
+        }
+    }
+
+    public function test_newline_di_akhir_id_tidak_lolos(): void
+    {
+        $this->assertNotSame([], Validator::validate(self::TIN . "\n", [$this->invoice()]));
+
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: "04\n")
+            ->seller(self::IDTKU . "\n")
+            ->buyer(tin: self::TIN . "\n", idtku: self::IDTKU . "\n")
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertCount(4, Validator::validate(self::TIN, [$inv]));
+    }
+
     private function invoiceWith(GoodService $g): TaxInvoice
     {
         return TaxInvoice::make(date: '2026-12-21', trxCode: '04')

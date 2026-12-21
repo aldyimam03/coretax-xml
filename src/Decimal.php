@@ -21,6 +21,9 @@ final class Decimal
         if (!preg_match('/^-?\d+(\.\d+)?$/', $s)) {
             throw new InvalidArgumentException("Bukan angka desimal yang valid: \"{$s}\"");
         }
+        if (strlen(substr(strrchr('.' . $s, '.'), 1)) > self::SCALE) {
+            throw new InvalidArgumentException("Terlalu banyak desimal (maksimal " . self::SCALE . "): \"{$s}\"");
+        }
 
         return new self(self::normalize(bcadd($s, '0', self::SCALE)));
     }
@@ -65,6 +68,20 @@ final class Decimal
     public function compare(self $o): int
     {
         return bccomp($this->value, $o->value, self::SCALE);
+    }
+
+    /** Jumlah digit desimal bermakna (nol di belakang tidak dihitung). */
+    public function scale(): int
+    {
+        $pos = strpos($this->value, '.');
+
+        return $pos === false ? 0 : strlen($this->value) - $pos - 1;
+    }
+
+    /** Nilai eksak, tanpa pembulatan (beda dengan toXml). */
+    public function __toString(): string
+    {
+        return $this->value;
     }
 
     public function isNegative(): bool

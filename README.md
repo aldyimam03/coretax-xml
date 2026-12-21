@@ -43,7 +43,7 @@ Yang dihitung otomatis dari harga, qty, dan diskon: `TaxBase`, `OtherTaxBase`, `
 
 ## Yang divalidasi
 
-TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, harga dan qty positif, diskon tidak melebihi harga × qty, tarif PPN 0 atau 11, dan karakter yang tidak valid di XML.
+TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0 atau 11 (nilai seperti 12.001 ditolak), dan karakter kontrol atau UTF-8 rusak di semua field teks.
 
 ## Belum didukung (v0.1)
 

@@ -50,6 +50,20 @@ final class DecimalTest extends TestCase
         Decimal::of('abc');
     }
 
+    public function test_lebih_dari_sepuluh_desimal_ditolak_bukan_dipotong_diam_diam(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Decimal::of('1.00000000009');
+    }
+
+    public function test_scale_dan_tostring_eksak(): void
+    {
+        $this->assertSame(0, Decimal::of('12.00')->scale());
+        $this->assertSame(3, Decimal::of('12.001')->scale());
+        $this->assertSame('12.001', (string) Decimal::of('12.001'));
+    }
+
     public function test_compare_dan_isnegative(): void
     {
         $this->assertSame(-1, Decimal::of('1.5')->compare(Decimal::of('2')));

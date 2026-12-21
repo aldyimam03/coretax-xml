@@ -20,7 +20,7 @@ final class Validator
     public static function validate(string $tin, array $invoices): array
     {
         $errors = [];
-        if (!preg_match('/^\d{16}$/', $tin)) {
+        if (!preg_match('/^\d{16}$/D', $tin)) {
             $errors[] = self::tinMessage('TIN penjual', $tin);
         }
 
@@ -49,16 +49,16 @@ final class Validator
         if ($date === false || $date->format('Y-m-d') !== $inv->date) {
             $e[] = "{$p}: tanggal \"{$inv->date}\" tidak valid, gunakan format YYYY-MM-DD.";
         }
-        if (!preg_match('/^\d{2}$/', $inv->trxCode)) {
+        if (!preg_match('/^\d{2}$/D', $inv->trxCode)) {
             $e[] = "{$p}: kode transaksi \"{$inv->trxCode}\" harus 2 digit.";
         }
-        if (!preg_match('/^\d{22}$/', $inv->sellerIdtku)) {
+        if (!preg_match('/^\d{22}$/D', $inv->sellerIdtku)) {
             $e[] = "{$p}: ID TKU penjual \"{$inv->sellerIdtku}\" harus 22 digit.";
         }
-        if (!preg_match('/^\d{22}$/', $inv->buyerIdtku)) {
+        if (!preg_match('/^\d{22}$/D', $inv->buyerIdtku)) {
             $e[] = "{$p}: ID TKU pembeli \"{$inv->buyerIdtku}\" harus 22 digit.";
         }
-        if ($inv->buyerDocument === 'TIN' && !preg_match('/^\d{16}$/', $inv->buyerTin)) {
+        if ($inv->buyerDocument === 'TIN' && !preg_match('/^\d{16}$/D', $inv->buyerTin)) {
             $e[] = $p . ': ' . self::tinMessage('TIN pembeli', $inv->buyerTin);
         }
 
@@ -67,7 +67,12 @@ final class Validator
             'FacilityStamp' => $inv->facilityStamp, 'BuyerName' => $inv->buyerName,
             'BuyerAdress' => $inv->buyerAddress, 'BuyerEmail' => $inv->buyerEmail,
             'BuyerDocumentNumber' => $inv->buyerDocumentNumber,
+            'TaxInvoiceOpt' => $inv->opt, 'CustomDocMonthYear' => $inv->customDocMonthYear,
+            'BuyerDocument' => $inv->buyerDocument, 'BuyerCountry' => $inv->buyerCountry,
         ];
+        if ($inv->buyerDocument !== 'TIN') {
+            $texts['BuyerTin'] = $inv->buyerTin;
+        }
         foreach ($texts as $field => $value) {
             if (self::hasInvalidXmlChars($value)) {
                 $e[] = "{$p}: {$field} mengandung karakter kontrol yang tidak valid untuk XML.";
@@ -90,8 +95,8 @@ final class Validator
         $e = [];
         $zero = Decimal::of(0);
 
-        if (self::hasInvalidXmlChars($g->name) || self::hasInvalidXmlChars($g->unit) || self::hasInvalidXmlChars($g->code)) {
-            $e[] = "{$p}: nama/satuan/kode mengandung karakter kontrol yang tidak valid untuk XML.";
+        if (self::hasInvalidXmlChars($g->name) || self::hasInvalidXmlChars($g->unit) || self::hasInvalidXmlChars($g->code) || self::hasInvalidXmlChars($g->opt)) {
+            $e[] = "{$p}: nama/satuan/kode/opt mengandung karakter kontrol yang tidak valid untuk XML.";
         }
         if ($g->price->compare($zero) <= 0) {
             $e[] = "{$p}: harga harus lebih dari 0.";
@@ -106,8 +111,15 @@ final class Validator
         if ($g->discount->compare($gross) > 0) {
             $e[] = sprintf('%s: diskon (%s) melebihi harga × qty (%s).', $p, $g->discount->toXml(), $gross->toXml());
         }
-        if (!in_array($g->vatRate->toXml(), self::ALLOWED_VAT_RATES, true)) {
-            $e[] = sprintf('%s: tarif PPN %s tidak didukung (hanya 0 atau 11).', $p, $g->vatRate->toXml());
+        foreach (['harga' => $g->price, 'qty' => $g->qty, 'diskon' => $g->discount, 'tarif PPnBM' => $g->stlgRate] as $label => $value) {
+            if ($value->scale() > 2) {
+                $e[] = sprintf('%s: %s (%s) maksimal 2 desimal.', $p, $label, $value);
+            }
+        }
+        // bandingkan nilai eksak, bukan hasil pembulatan toXml(): 12.001 bukan 12
+        $rateOk = array_filter(self::ALLOWED_VAT_RATES, fn (string $r): bool => $g->vatRate->compare(Decimal::of($r)) === 0);
+        if ($rateOk === []) {
+            $e[] = sprintf('%s: tarif PPN %s tidak didukung (hanya 0 atau 11).', $p, $g->vatRate);
         }
         if ($g->stlgRate->isNegative() || $g->stlgRate->compare(Decimal::of(100)) > 0) {
             $e[] = "{$p}: tarif PPnBM harus antara 0 dan 100.";
