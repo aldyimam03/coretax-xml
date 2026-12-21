@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.5 (belum dirilis)
+## v0.2.5
 
 - `examples/`: contoh XML hasil library (kode 04 dan pembeli paspor) dengan data dummy, dijaga tetap sinkron oleh tes.
 - README: badge (CI, versi Packagist, PHP, lisensi), bagian "Contoh hasil XML", catatan ekstensi PHP.
