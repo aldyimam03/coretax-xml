@@ -14,7 +14,7 @@ final class GoodService
         public readonly Decimal $price,
         public readonly Decimal $qty,
         public readonly Decimal $discount,
-        public readonly Decimal $vatRate,
+        public readonly ?Decimal $vatRate,
         public readonly Decimal $stlgRate,
         public readonly ?LineAmounts $manual = null,
     ) {
@@ -26,7 +26,7 @@ final class GoodService
         string|int $price,
         string|int $qty,
         string|int $discount = 0,
-        string|int $vatRate = 11,
+        string|int|null $vatRate = null,
         string|int $stlgRate = 0,
         string $opt = 'A',
         string $code = '000000',
@@ -39,7 +39,7 @@ final class GoodService
             Decimal::of($price),
             Decimal::of($qty),
             Decimal::of($discount),
-            Decimal::of($vatRate),
+            $vatRate === null ? null : Decimal::of($vatRate),
             Decimal::of($stlgRate),
         );
     }

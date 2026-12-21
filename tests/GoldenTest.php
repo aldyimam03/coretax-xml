@@ -69,6 +69,35 @@ final class GoldenTest extends TestCase
         $this->assertNotFalse(simplexml_load_string($xml));
     }
 
+    public function test_kode_04_menulis_dpp_nilai_lain_dan_tarif_12(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang ABC', unit: 'UM.0002', price: 12000000, qty: 10);
+
+        $xml = Coretax::taxInvoices(self::TIN)->add($inv)->toXml();
+
+        $this->assertMatchesRegularExpression(
+            '#<TaxBase>120000000</TaxBase>\s*<OtherTaxBase>110000000</OtherTaxBase>\s*<VATRate>12</VATRate>\s*<VAT>13200000</VAT>#',
+            $xml,
+        );
+    }
+
+    public function test_angka_manual_kode_lain_ditulis_apa_adanya(): void
+    {
+        $g = \CoretaxXml\GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1)
+            ->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '999', stlg: '0');
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '07')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->addItem($g);
+
+        $xml = Coretax::taxInvoices(self::TIN)->add($inv)->toXml();
+
+        $this->assertStringContainsString('<VAT>999</VAT>', $xml);
+    }
+
     public function test_toxml_melempar_validationexception_bila_tidak_valid(): void
     {
         $this->expectException(ValidationException::class);

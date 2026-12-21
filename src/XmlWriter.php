@@ -62,15 +62,16 @@ final class XmlWriter
 
         $w->startElement('ListOfGoodService');
         foreach ($inv->items as $item) {
-            self::item($w, $item);
+            self::item($w, $item, $inv->trxCode);
         }
         $w->endElement();
         $w->endElement();
     }
 
-    private static function item(NativeXmlWriter $w, GoodService $g): void
+    private static function item(NativeXmlWriter $w, GoodService $g, string $trxCode): void
     {
-        $a = Calculator::lineAmounts($g);
+        // angka manual sudah diperiksa Validator (harus sama dengan rumus untuk kode 01/04/09)
+        $a = $g->manual ?? Calculator::lineAmounts($g, $trxCode);
 
         $w->startElement('GoodService');
         $fields = [
@@ -83,7 +84,7 @@ final class XmlWriter
             'TotalDiscount' => $g->discount->toXml(),
             'TaxBase' => $a->taxBase->toXml(),
             'OtherTaxBase' => $a->otherTaxBase->toXml(),
-            'VATRate' => $g->vatRate->toXml(),
+            'VATRate' => Calculator::vatRate($g, $trxCode)->toXml(),
             'VAT' => $a->vat->toXml(),
             'STLGRate' => $g->stlgRate->toXml(),
             'STLG' => $a->stlg->toXml(),

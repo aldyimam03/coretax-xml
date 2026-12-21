@@ -10,8 +10,11 @@ final class Validator
 {
     public const MAX_INVOICES = 1000;
 
-    /** Tarif PPN yang boleh diisi; 12 lolos di sini tapi dilaporkan "belum didukung" oleh Calculator. */
+    /** Tarif PPN yang boleh diisi. */
     private const ALLOWED_VAT_RATES = ['0', '11', '12'];
+
+    /** Kode transaksi yang PPN-nya wajib sama dengan rumus (DJP, sheet Keterangan); kode lain boleh diisi nilai lain. */
+    private const STRICT_AMOUNT_CODES = ['01', '04', '09'];
 
     /**
      * @param list<TaxInvoice> $invoices
@@ -100,14 +103,14 @@ final class Validator
                 $e[] = "{$ip}: bukan objek GoodService.";
                 continue;
             }
-            array_push($e, ...self::item($ip, $item));
+            array_push($e, ...self::item($ip, $item, $inv->trxCode));
         }
 
         return $e;
     }
 
     /** @return list<string> */
-    private static function item(string $p, GoodService $g): array
+    private static function item(string $p, GoodService $g, string $trxCode): array
     {
         $e = [];
         $zero = Decimal::of(0);
@@ -140,9 +143,12 @@ final class Validator
             }
         }
         // bandingkan nilai eksak, bukan hasil pembulatan toXml(): 12.001 bukan 12
-        $rateOk = array_filter(self::ALLOWED_VAT_RATES, fn (string $r): bool => $g->vatRate->compare(Decimal::of($r)) === 0);
+        $rate = Calculator::vatRate($g, $trxCode);
+        $rateOk = array_filter(self::ALLOWED_VAT_RATES, fn (string $r): bool => $rate->compare(Decimal::of($r)) === 0);
         if ($rateOk === []) {
-            $e[] = sprintf('%s: tarif PPN %s tidak didukung (hanya 0 atau 11).', $p, $g->vatRate);
+            $e[] = sprintf('%s: tarif PPN %s tidak didukung (hanya 0, 11, atau 12).', $p, $rate);
+        } elseif ($trxCode === Calculator::DPP_NILAI_LAIN_CODE && $rate->compare(Decimal::of(12)) !== 0) {
+            $e[] = sprintf('%s: kode transaksi 04 (DPP Nilai Lain) memakai tarif PPN 12, bukan %s.', $p, $rate);
         }
         if ($g->stlgRate->isNegative() || $g->stlgRate->compare(Decimal::of(100)) > 0) {
             $e[] = "{$p}: tarif PPnBM harus antara 0 dan 100.";
@@ -151,26 +157,25 @@ final class Validator
             return $e;
         }
 
-        try {
-            $a = Calculator::lineAmounts($g);
-        } catch (UnsupportedTaxMode $ex) {
-            return ["{$p}: " . $ex->getMessage()];
+        if ($g->manual === null) {
+            return $e;
         }
 
-        if ($g->manual !== null) {
-            $pairs = [
-                'TaxBase' => [$g->manual->taxBase, $a->taxBase],
-                'OtherTaxBase' => [$g->manual->otherTaxBase, $a->otherTaxBase],
-                'VAT' => [$g->manual->vat, $a->vat],
-                'STLG' => [$g->manual->stlg, $a->stlg],
-            ];
-            foreach ($pairs as $label => [$manual, $computed]) {
-                if ($manual->compare($computed) !== 0) {
-                    $e[] = sprintf(
-                        '%s: angka manual %s (%s) tidak sama dengan hasil hitung (%s).',
-                        $p, $label, $manual->toXml(), $computed->toXml(),
-                    );
-                }
+        $computed = in_array($trxCode, self::STRICT_AMOUNT_CODES, true) ? Calculator::lineAmounts($g, $trxCode) : null;
+        $pairs = [
+            'TaxBase' => [$g->manual->taxBase, $computed?->taxBase],
+            'OtherTaxBase' => [$g->manual->otherTaxBase, $computed?->otherTaxBase],
+            'VAT' => [$g->manual->vat, $computed?->vat],
+            'STLG' => [$g->manual->stlg, $computed?->stlg],
+        ];
+        foreach ($pairs as $label => [$manual, $expected]) {
+            if ($manual->scale() > Decimal::XML_SCALE) {
+                $e[] = sprintf('%s: angka manual %s (%s) maksimal %d desimal.', $p, $label, $manual, Decimal::XML_SCALE);
+            } elseif ($expected !== null && $manual->compare($expected) !== 0) {
+                $e[] = sprintf(
+                    '%s: angka manual %s (%s) tidak sama dengan hasil hitung (%s).',
+                    $p, $label, $manual->toXml(), $expected->toXml(),
+                );
             }
         }
 

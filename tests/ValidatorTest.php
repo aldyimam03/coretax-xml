@@ -106,17 +106,43 @@ final class ValidatorTest extends TestCase
         );
     }
 
-    public function test_tarif_12_dilaporkan_belum_didukung(): void
+    public function test_tarif_12_didukung_untuk_kode_04_dan_01(): void
     {
-        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+        $mk = fn (string $trx): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: $trx)
             ->seller(self::IDTKU)
             ->buyer(tin: self::TIN, idtku: self::IDTKU)
             ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1, vatRate: 12);
 
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('04')]));
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('01')]));
+    }
+
+    public function test_kode_04_dengan_tarif_selain_12_ditolak(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1, vatRate: 11);
+
         $errors = Validator::validate(self::TIN, [$inv]);
 
         $this->assertCount(1, $errors);
-        $this->assertStringContainsString('belum didukung', $errors[0]);
+        $this->assertStringContainsString('kode transaksi 04', $errors[0]);
+    }
+
+    public function test_angka_manual_kode_lain_tidak_dibandingkan_tapi_maksimal_dua_desimal(): void
+    {
+        $g = GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1)
+            ->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '999', stlg: '0');
+
+        // kode 07: PPN boleh diisi nilai lain (DJP, sheet Keterangan)
+        $this->assertSame([], Validator::validate(self::TIN, [$this->invoiceWith($g, '07')]));
+        // kode 01/04/09: harus sama dengan rumus
+        $this->assertCount(1, Validator::validate(self::TIN, [$this->invoiceWith($g, '01')]));
+
+        $tigaDesimal = GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1)
+            ->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '110.001', stlg: '0');
+        $this->assertStringContainsString('maksimal 2 desimal', implode("\n", Validator::validate(self::TIN, [$this->invoiceWith($tigaDesimal, '07')])));
     }
 
     public function test_tanggal_trxcode_dan_idtku_tidak_valid(): void
@@ -140,7 +166,7 @@ final class ValidatorTest extends TestCase
     /** @return array<string, array{string}> */
     public static function tarifTidakEksak(): array
     {
-        return ['12.001' => ['12.001'], '11.004' => ['11.004'], '0.004' => ['0.004'], '12.00 tetap belum didukung' => ['12.00']];
+        return ['12.001' => ['12.001'], '11.004' => ['11.004'], '0.004' => ['0.004']];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('tarifTidakEksak')]
@@ -284,9 +310,9 @@ final class ValidatorTest extends TestCase
         $dengan->manual = null; // @phpstan-ignore-line
     }
 
-    private function invoiceWith(GoodService $g): TaxInvoice
+    private function invoiceWith(GoodService $g, string $trx = '01'): TaxInvoice
     {
-        return TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+        return TaxInvoice::make(date: '2026-12-21', trxCode: $trx)
             ->seller(self::IDTKU)
             ->buyer(tin: self::TIN, idtku: self::IDTKU)
             ->addItem($g);

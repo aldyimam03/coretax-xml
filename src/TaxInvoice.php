@@ -79,7 +79,7 @@ final class TaxInvoice
         string|int $price,
         string|int $qty,
         string|int $discount = 0,
-        string|int $vatRate = 11,
+        string|int|null $vatRate = null,
         string|int $stlgRate = 0,
         string $opt = 'A',
         string $code = '000000',

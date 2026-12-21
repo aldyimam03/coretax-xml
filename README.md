@@ -39,18 +39,28 @@ try {
 
 Di Laravel, `use CoretaxXml\Laravel\Facades\Coretax;` (atau alias `Coretax`) dan panggil `Coretax::taxInvoices(...)` dengan cara yang sama. Tanpa melempar: `->validate()` mengembalikan daftar pesan error.
 
-Yang dihitung otomatis dari harga, qty, dan diskon: `TaxBase`, `OtherTaxBase`, `VAT`, dan `STLG` (PPnBM). Bila sistem akuntansimu sudah punya angkanya, pasang dengan `GoodService::make(...)->withAmounts(...)` dan `TaxInvoice::addItem(...)`; angka itu dibandingkan dengan hasil hitung dan ditolak bila berbeda.
+Yang dihitung otomatis dari harga, qty, dan diskon (rumus dari template Excel resmi DJP, v1.6.1):
+
+| | Kode **04** (DPP Nilai Lain, non-mewah) | Kode lain |
+|---|---|---|
+| `TaxBase` (DPP) | harga × qty − diskon | sama |
+| `OtherTaxBase` | 11/12 × `TaxBase` | = `TaxBase` |
+| Tarif PPN (`VATRate`) | 12 (default) | 11 (default) |
+| `VAT` | tarif × `OtherTaxBase` | sama |
+| `STLG` (PPnBM) | tarif PPnBM × `OtherTaxBase` | sama |
+
+Semua angka dibulatkan komersial (half-up) ke 2 desimal. Barang mewah: pakai kode **01** dan `vatRate: 12`; DPP-nya penuh. Library tidak bisa menentukan sendiri apakah suatu barang tergolong mewah. Bila sistem akuntansimu sudah punya angkanya, pasang dengan `GoodService::make(...)->withAmounts(...)` dan `TaxInvoice::addItem(...)`; angka itu dibandingkan dengan hasil hitung dan ditolak bila berbeda.
 
 ## Yang divalidasi
 
-TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0 atau 11 (nilai seperti 12.001 ditolak), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung.
+TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
 
 ## Belum didukung (v0.1)
 
-- **DPP Nilai Lain dan tarif PPN 12**: belum ada contoh resmi DJP untuk strukturnya. Tarif 12 dilaporkan sebagai error "belum didukung", bukan dihitung diam-diam.
+- **Kode transaksi 02, 03, 05, 06, 08**: dihitung dengan DPP = harga (tanpa 11/12). Untuk besaran tertentu (05) atau DPP lain, hitung sendiri dan pasang lewat `withAmounts()`.
 - Retur faktur, faktur pengganti (`TaxInvoiceOpt` selain `Normal`), faktur masukan, bukti potong, dan SPT.
 - Daftar kode transaksi dan kode fasilitas yang sah (sementara hanya dicek formatnya).
-- Pembulatan: sementara half-up ke 2 desimal; belum diverifikasi dengan impor nyata.
+- Pembulatan mengikuti "pembulatan komersial, maks 2 desimal" dari DJP, tapi belum diverifikasi dengan impor nyata ke Coretax (apakah PPN dihitung dari DPP Nilai Lain yang sudah dibulatkan).
 
 ## Template DJP berubah
 
