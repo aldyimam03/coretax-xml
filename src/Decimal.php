@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CoretaxXml;
+
+use InvalidArgumentException;
+
+/** Angka desimal presisi tetap berbasis bcmath. Tidak pernah memakai float. */
+final class Decimal
+{
+    private const SCALE = 10;
+
+    private function __construct(private readonly string $value)
+    {
+    }
+
+    public static function of(string|int $v): self
+    {
+        $s = (string) $v;
+        if (!preg_match('/^-?\d+(\.\d+)?$/', $s)) {
+            throw new InvalidArgumentException("Bukan angka desimal yang valid: \"{$s}\"");
+        }
+
+        return new self(self::normalize(bcadd($s, '0', self::SCALE)));
+    }
+
+    public function add(self $o): self
+    {
+        return new self(self::normalize(bcadd($this->value, $o->value, self::SCALE)));
+    }
+
+    public function sub(self $o): self
+    {
+        return new self(self::normalize(bcsub($this->value, $o->value, self::SCALE)));
+    }
+
+    public function mul(self $o): self
+    {
+        return new self(self::normalize(bcmul($this->value, $o->value, self::SCALE)));
+    }
+
+    public function div(self $o): self
+    {
+        return new self(self::normalize(bcdiv($this->value, $o->value, self::SCALE)));
+    }
+
+    /** $this persen dari $base. */
+    public function percentOf(self $base): self
+    {
+        return $base->mul($this)->div(self::of(100));
+    }
+
+    /** Pembulatan half away from zero. */
+    public function round(int $scale = 2): self
+    {
+        $half = '0.' . str_repeat('0', $scale) . '5';
+        $shifted = $this->isNegative()
+            ? bcsub($this->value, $half, $scale + 1)
+            : bcadd($this->value, $half, $scale + 1);
+
+        return new self(self::normalize(bcadd($shifted, '0', $scale)));
+    }
+
+    public function compare(self $o): int
+    {
+        return bccomp($this->value, $o->value, self::SCALE);
+    }
+
+    public function isNegative(): bool
+    {
+        return str_starts_with($this->value, '-');
+    }
+
+    /** Bulat tanpa desimal; pecahan hingga 2 desimal tanpa nol di belakang. */
+    public function toXml(): string
+    {
+        return $this->round(2)->value;
+    }
+
+    private static function normalize(string $v): string
+    {
+        if (str_contains($v, '.')) {
+            $v = rtrim(rtrim($v, '0'), '.');
+        }
+
+        return ($v === '' || $v === '-0') ? '0' : $v;
+    }
+}

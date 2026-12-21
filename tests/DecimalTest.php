@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CoretaxXml\Tests;
+
+use CoretaxXml\Decimal;
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+
+final class DecimalTest extends TestCase
+{
+    public function test_perkalian_desimal_tanpa_selisih_float(): void
+    {
+        $this->assertSame('0.3', Decimal::of('0.10')->mul(Decimal::of(3))->toXml());
+    }
+
+    public function test_dpp_contoh_djp(): void
+    {
+        $dpp = Decimal::of(15000)->mul(Decimal::of(200))->sub(Decimal::of(100000));
+
+        $this->assertSame('2900000', $dpp->toXml());
+    }
+
+    public function test_persen_dari_dpp_contoh_djp(): void
+    {
+        $vat = Decimal::of(11)->percentOf(Decimal::of(2900000));
+
+        $this->assertSame('319000', $vat->toXml());
+    }
+
+    public function test_pembulatan_half_away_from_zero(): void
+    {
+        $this->assertSame('2.35', Decimal::of('2.345')->round(2)->toXml());
+        $this->assertSame('-2.35', Decimal::of('-2.345')->round(2)->toXml());
+        $this->assertSame('2.34', Decimal::of('2.3449')->round(2)->toXml());
+    }
+
+    public function test_toxml_bulat_tanpa_desimal_dan_pecahan_maksimal_dua_desimal(): void
+    {
+        $this->assertSame('5000.5', Decimal::of('5000.50')->toXml());
+        $this->assertSame('1.01', Decimal::of('1.005')->toXml());
+        $this->assertSame('0', Decimal::of('-0.001')->toXml());
+    }
+
+    public function test_input_bukan_angka_ditolak(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Decimal::of('abc');
+    }
+
+    public function test_compare_dan_isnegative(): void
+    {
+        $this->assertSame(-1, Decimal::of('1.5')->compare(Decimal::of('2')));
+        $this->assertSame(0, Decimal::of('2.0')->compare(Decimal::of(2)));
+        $this->assertTrue(Decimal::of('-0.01')->isNegative());
+        $this->assertFalse(Decimal::of(0)->isNegative());
+    }
+}
