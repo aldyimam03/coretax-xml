@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.3 (belum dirilis)
+## v0.2.3
 
 - `Coretax::TEMPLATE_VERSION`, `Coretax::RULES_REVIEWED`, dan `Coretax::rulesReviewAgeDays()`: informasi lokal tentang versi aturan DJP yang dipakai. Tanpa koneksi internet dan tanpa memblokir apa pun.
 - README: bagian "Memperbarui library" (cara membaca CHANGELOG, contoh Dependabot).
