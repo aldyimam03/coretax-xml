@@ -66,6 +66,40 @@ Semua angka dibulatkan komersial (half-up) ke 2 desimal. Barang mewah: pakai kod
 
 TIN penjual 16 digit (tanpa titik/strip); pembeli ber-NPWP/NIK (`TIN`) pakai `buyer()` dengan ID TKU 22 digit, sedangkan pembeli tanpa NPWP (`National ID`, `Passport`, `Other ID`) pakai `buyerWithoutTin()` (NPWP diisi 16 nol dan ID TKU `000000`, nomor dokumen wajib, aturan DJP); kode negara pembeli dicek terhadap referensi DJP (Indonesia = `IDN`), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
 
+## Memperbarui library
+
+Aturan pajak dan template DJP berubah, dan versi lama bisa menghasilkan XML yang ditolak Coretax atau angka yang salah. Library ini tidak bisa (dan tidak akan) memaksa kamu update, karena tidak terhubung ke internet. Yang bisa dilakukan:
+
+- **Baca [CHANGELOG](CHANGELOG.md) sebelum update.** Selama masih `0.x`, naik minor (mis. 0.2 ke 0.3) bisa tidak kompatibel. `^0.2` otomatis mendapat perbaikan 0.2.x lewat `composer update`, tapi tidak melompat ke 0.3.
+- **Biarkan bot yang mengingatkan.** Di repo aplikasimu, `.github/dependabot.yml` ini membuat pull request tiap ada versi baru:
+
+  ```yaml
+  version: 2
+  updates:
+    - package-ecosystem: "composer"
+      directory: "/"
+      schedule:
+        interval: "weekly"
+      allow:
+        - dependency-name: "aldyimam03/coretax-xml"
+  ```
+
+- **Lihat versi aturan yang dipakai**, misalnya di halaman admin aplikasimu:
+
+  ```php
+  use CoretaxXml\Coretax;
+
+  echo Coretax::TEMPLATE_VERSION;        // template DJP yang jadi dasar
+  echo Coretax::RULES_REVIEWED;          // tanggal terakhir aturannya ditinjau
+
+  if (Coretax::rulesReviewAgeDays() > 180) {
+      // tampilkan pengingat: "periksa apakah ada versi coretax-xml yang lebih baru"
+  }
+  ```
+
+  `rulesReviewAgeDays()` hanya menghitung dari tanggal di dalam library. Ia tidak mengecek versi terbaru dan tidak memblokir apa pun.
+- **Gagal keras, bukan diam-diam.** Nilai di luar aturan yang dikenal (misalnya tarif PPN selain 0, 11, 12) ditolak Validator dengan pesan jelas, jadi perubahan aturan DJP biasanya muncul sebagai error, bukan faktur yang salah.
+
 ## Keamanan dan pesan error
 
 - XML ditulis lewat `XMLWriter` bawaan PHP (karakter `& < > "` di-escape otomatis); karakter kontrol XML (termasuk U+0080 sampai U+009F) dan UTF-8 rusak ditolak.

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.3 (belum dirilis)
+
+- `Coretax::TEMPLATE_VERSION`, `Coretax::RULES_REVIEWED`, dan `Coretax::rulesReviewAgeDays()`: informasi lokal tentang versi aturan DJP yang dipakai. Tanpa koneksi internet dan tanpa memblokir apa pun.
+- README: bagian "Memperbarui library" (cara membaca CHANGELOG, contoh Dependabot).
+
 ## v0.2.2
 
 - **Perbaikan penting:** angka bulat 11 digit ke atas (mulai Rp 10 miliar), misalnya `price: 12345678901`, ditolak sebagai "terlalu banyak desimal". Bug ini ada di semua rilis sebelumnya.
