@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1
+
+- **Perbaikan:** negara pembeli default sebelumnya `IND` (kode untuk India, disalin dari contoh XML DJP). Kini `IDN` (Indonesia), sesuai daftar kode negara resmi di template DJP v1.6.1.
+- Pembeli tanpa NPWP didukung: `TaxInvoice::buyerWithoutTin()` untuk `National ID`, `Passport`, dan `Other ID` (NPWP/NIK 16 nol, ID TKU `000000`, nomor dokumen wajib). Sebelumnya Validator menuntut ID TKU 22 digit untuk semua pembeli.
+- Validator memeriksa jenis ID pembeli dan kode negara terhadap referensi DJP.
+
 ## v0.2.0
 
 Dukungan DPP Nilai Lain (kode transaksi 04) dan tarif PPN 12, dengan rumus dari template Excel resmi DJP (Sample Faktur PK Template v1.6.1).

@@ -4,6 +4,17 @@ Library PHP untuk membuat file XML **impor Faktur Pajak Keluaran Coretax** dari 
 
 > **Status: v0.x, belum diuji dengan impor nyata ke Coretax.** Strukturnya mengikuti contoh resmi DJP (`Sample Faktur PK Template v.1.4`, diperbarui 1/03/2025) dan diuji terhadap contoh itu. DJP tidak mempublikasikan XSD. **Selalu periksa hasilnya sebelum mengunggah ke Coretax**: kamu yang bertanggung jawab atas isi faktur.
 
+## Untuk siapa, dan alurnya
+
+Library ini dipasang oleh **developer** yang membuat atau memelihara aplikasi penjualan, POS, atau ERP yang menerbitkan Faktur Pajak. Staf pajak atau PKP tidak perlu memasangnya sendiri, dan **tidak perlu menyerahkan data ke pembuat library ini**: library berjalan di server atau komputer aplikasimu sendiri dan tidak terhubung ke DJP atau layanan mana pun.
+
+1. **Developer** memasang library lewat Composer dan memetakan data invoice aplikasinya ke `TaxInvoice` (contoh di bawah).
+2. Aplikasi menghasilkan file `ImporFK.xml` (misalnya lewat tombol "Ekspor Coretax").
+3. **Staf pajak (PKP)** login ke Coretax: **e-Faktur, Pajak Keluaran, impor XML**. Menu impor hanya muncul untuk akun yang berhak menerbitkan faktur.
+4. Staf pajak memeriksa hasilnya di Coretax dan menerbitkannya sesuai prosedur biasa. Library ini hanya menyiapkan file; penerbitan tetap di tangan PKP.
+
+Untuk menguji tanpa data sungguhan, developer cukup memakai data contoh. Yang paling membantu proyek ini adalah laporan dari PKP: file XML hasil library ini diterima atau ditolak Coretax, beserta pesan errornya (samarkan NPWP dan nama).
+
 ## Pasang
 
 ```bash
@@ -53,7 +64,7 @@ Semua angka dibulatkan komersial (half-up) ke 2 desimal. Barang mewah: pakai kod
 
 ## Yang divalidasi
 
-TIN penjual 16 digit (tanpa titik/strip), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
+TIN penjual 16 digit (tanpa titik/strip); pembeli ber-NPWP/NIK (`TIN`) pakai `buyer()` dengan ID TKU 22 digit, sedangkan pembeli tanpa NPWP (`National ID`, `Passport`, `Other ID`) pakai `buyerWithoutTin()` (NPWP diisi 16 nol dan ID TKU `000000`, nomor dokumen wajib, aturan DJP); kode negara pembeli dicek terhadap referensi DJP (Indonesia = `IDN`), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
 
 ## Belum didukung (v0.1)
 

@@ -13,6 +13,9 @@ final class Validator
     /** Tarif PPN yang boleh diisi. */
     private const ALLOWED_VAT_RATES = ['0', '11', '12'];
 
+    /** Jenis ID pembeli (sheet REF-General): NPWP, NIK, paspor, dokumen lainnya. */
+    private const BUYER_DOCUMENTS = ['TIN', 'National ID', 'Passport', 'Other ID'];
+
     /** Kode transaksi yang PPN-nya wajib sama dengan rumus (DJP, sheet Keterangan); kode lain boleh diisi nilai lain. */
     private const STRICT_AMOUNT_CODES = ['01', '04', '09'];
 
@@ -69,12 +72,7 @@ final class Validator
         if (!preg_match('/^\d{22}$/D', $inv->sellerIdtku)) {
             $e[] = "{$p}: ID TKU penjual \"{$inv->sellerIdtku}\" harus 22 digit.";
         }
-        if (!preg_match('/^\d{22}$/D', $inv->buyerIdtku)) {
-            $e[] = "{$p}: ID TKU pembeli \"{$inv->buyerIdtku}\" harus 22 digit.";
-        }
-        if ($inv->buyerDocument === 'TIN' && !preg_match('/^\d{16}$/D', $inv->buyerTin)) {
-            $e[] = $p . ': ' . self::tinMessage('TIN pembeli', $inv->buyerTin);
-        }
+        array_push($e, ...self::buyer($p, $inv));
 
         $texts = [
             'AddInfo' => $inv->addInfo, 'CustomDoc' => $inv->customDoc, 'RefDesc' => $inv->refDesc,
@@ -104,6 +102,42 @@ final class Validator
                 continue;
             }
             array_push($e, ...self::item($ip, $item, $inv->trxCode));
+        }
+
+        return $e;
+    }
+
+    /**
+     * Aturan pembeli dari sheet Keterangan template DJP: ber-TIN pakai NPWP 16 digit dan ID TKU 22 digit;
+     * selain TIN, NPWP/NIK diisi 16 nol, ID TKU 000000, dan nomor dokumen wajib.
+     *
+     * @return list<string>
+     */
+    private static function buyer(string $p, TaxInvoice $inv): array
+    {
+        $e = [];
+        if (!in_array($inv->buyerDocument, self::BUYER_DOCUMENTS, true)) {
+            $e[] = sprintf('%s: jenis ID pembeli "%s" tidak dikenal (%s).', $p, $inv->buyerDocument, implode(', ', self::BUYER_DOCUMENTS));
+        } elseif ($inv->buyerDocument === 'TIN') {
+            if (!preg_match('/^\d{16}$/D', $inv->buyerTin)) {
+                $e[] = $p . ': ' . self::tinMessage('TIN pembeli', $inv->buyerTin);
+            }
+            if (!preg_match('/^\d{22}$/D', $inv->buyerIdtku)) {
+                $e[] = "{$p}: ID TKU pembeli \"{$inv->buyerIdtku}\" harus 22 digit.";
+            }
+        } else {
+            if ($inv->buyerTin !== '0000000000000000') {
+                $e[] = "{$p}: NPWP/NIK pembeli harus 0000000000000000 untuk jenis ID {$inv->buyerDocument}.";
+            }
+            if ($inv->buyerIdtku !== '000000') {
+                $e[] = "{$p}: ID TKU pembeli harus 000000 untuk jenis ID {$inv->buyerDocument}.";
+            }
+            if ($inv->buyerDocumentNumber === '') {
+                $e[] = "{$p}: nomor dokumen pembeli wajib diisi untuk jenis ID {$inv->buyerDocument}.";
+            }
+        }
+        if (!CountryCodes::isValid($inv->buyerCountry)) {
+            $e[] = "{$p}: kode negara pembeli \"{$inv->buyerCountry}\" tidak ada di referensi DJP (Indonesia = IDN).";
         }
 
         return $e;

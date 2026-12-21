@@ -10,7 +10,7 @@ final class TaxInvoice
     public string $buyerTin = '';
     public string $buyerIdtku = '';
     public string $buyerDocument = 'TIN';
-    public string $buyerCountry = 'IND';
+    public string $buyerCountry = 'IDN';
     public string $buyerDocumentNumber = '';
     public string $buyerName = '';
     public string $buyerAddress = '';
@@ -55,7 +55,7 @@ final class TaxInvoice
         string $tin,
         string $idtku,
         string $document = 'TIN',
-        string $country = 'IND',
+        string $country = 'IDN',
         string $documentNumber = '',
         string $name = '',
         string $address = '',
@@ -71,6 +71,20 @@ final class TaxInvoice
         $this->buyerEmail = $email;
 
         return $this;
+    }
+
+    /**
+     * Pembeli tanpa NPWP (National ID, Passport, Other ID): NPWP/NIK diisi 16 nol dan ID TKU 000000 (aturan DJP).
+     */
+    public function buyerWithoutTin(
+        string $document,
+        string $documentNumber,
+        string $country,
+        string $name,
+        string $address = '',
+        string $email = '',
+    ): self {
+        return $this->buyer('0000000000000000', '000000', $document, $country, $documentNumber, $name, $address, $email);
     }
 
     public function item(

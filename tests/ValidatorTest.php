@@ -155,6 +155,54 @@ final class ValidatorTest extends TestCase
         $this->assertCount(5, Validator::validate(self::TIN, [$inv]));
     }
 
+    private function nonTin(string $tin = '0000000000000000', string $idtku = '000000', string $doc = 'Passport', string $no = 'A1234567', string $country = 'SGP'): TaxInvoice
+    {
+        return TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: $tin, idtku: $idtku, document: $doc, country: $country, documentNumber: $no, name: 'John Tan')
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+    }
+
+    public function test_pembeli_non_tin_valid_dengan_nol_sesuai_aturan_djp(): void
+    {
+        $this->assertSame([], Validator::validate(self::TIN, [$this->nonTin()]));
+        $this->assertSame([], Validator::validate(self::TIN, [$this->nonTin(doc: 'National ID')]));
+        $this->assertSame([], Validator::validate(self::TIN, [$this->nonTin(doc: 'Other ID')]));
+    }
+
+    public function test_pembeli_non_tin_aturan_nol_dan_nomor_dokumen(): void
+    {
+        $tinTidakNol = implode("\n", Validator::validate(self::TIN, [$this->nonTin(tin: self::TIN)]));
+        $idtku22 = implode("\n", Validator::validate(self::TIN, [$this->nonTin(idtku: self::IDTKU)]));
+        $tanpaNomor = implode("\n", Validator::validate(self::TIN, [$this->nonTin(no: '')]));
+
+        $this->assertStringContainsString('0000000000000000', $tinTidakNol);
+        $this->assertStringContainsString('000000', $idtku22);
+        $this->assertStringContainsString('nomor dokumen pembeli', $tanpaNomor);
+    }
+
+    public function test_jenis_id_pembeli_dan_kode_negara_divalidasi_terhadap_referensi_djp(): void
+    {
+        $ktp = implode("\n", Validator::validate(self::TIN, [$this->nonTin(doc: 'KTP')]));
+        $negara = implode("\n", Validator::validate(self::TIN, [$this->nonTin(country: 'XXX')]));
+
+        $this->assertStringContainsString('jenis ID pembeli', $ktp);
+        $this->assertStringContainsString('kode negara', $negara);
+        // IND (India) dan IDN (Indonesia) sama-sama kode sah di referensi DJP
+        $this->assertSame([], Validator::validate(self::TIN, [$this->nonTin(country: 'IND')]));
+        $this->assertSame([], Validator::validate(self::TIN, [$this->nonTin(country: 'IDN')]));
+    }
+
+    public function test_pembeli_ber_tin_tetap_wajib_16_dan_22_digit(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: '000000')
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertStringContainsString('22 digit', implode("\n", Validator::validate(self::TIN, [$inv])));
+    }
+
     public function test_validationexception_membawa_daftar_error(): void
     {
         $e = new ValidationException(['a', 'b']);

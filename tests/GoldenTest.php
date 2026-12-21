@@ -26,7 +26,7 @@ final class GoldenTest extends TestCase
             facilityStamp: 'TD.01102',
         )
             ->seller(self::IDTKU)
-            ->buyer(tin: self::TIN, idtku: self::IDTKU, email: 'someemail@gmail.com')
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, country: 'IND', email: 'someemail@gmail.com') // contoh DJP memakai IND (default kita IDN)
             ->item(name: 'Barang', unit: 'UM.0001', price: 15000, qty: 200, discount: 100000, vatRate: 11, stlgRate: 20);
     }
 
@@ -67,6 +67,34 @@ final class GoldenTest extends TestCase
 
         $this->assertStringContainsString('<BuyerName>A &amp; B &lt;C&gt;</BuyerName>', $xml);
         $this->assertNotFalse(simplexml_load_string($xml));
+    }
+
+    public function test_pembeli_paspor_ditulis_dengan_nol_dan_nomor_dokumen(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyerWithoutTin(document: 'Passport', documentNumber: 'A1234567', country: 'SGP', name: 'John Tan', address: 'Orchard Road')
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $xml = Coretax::taxInvoices(self::TIN)->add($inv)->toXml();
+
+        $this->assertStringContainsString('<BuyerTin>0000000000000000</BuyerTin>', $xml);
+        $this->assertStringContainsString('<BuyerDocument>Passport</BuyerDocument>', $xml);
+        $this->assertStringContainsString('<BuyerCountry>SGP</BuyerCountry>', $xml);
+        $this->assertStringContainsString('<BuyerDocumentNumber>A1234567</BuyerDocumentNumber>', $xml);
+        $this->assertStringContainsString('<BuyerIDTKU>000000</BuyerIDTKU>', $xml);
+    }
+
+    public function test_negara_pembeli_default_idn_bukan_ind(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $xml = Coretax::taxInvoices(self::TIN)->add($inv)->toXml();
+
+        $this->assertStringContainsString('<BuyerCountry>IDN</BuyerCountry>', $xml);
     }
 
     public function test_kode_04_menulis_dpp_nilai_lain_dan_tarif_12(): void
