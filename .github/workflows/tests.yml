@@ -25,10 +25,11 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: bcmath, xmlwriter, dom, mbstring
-          coverage: none
+          coverage: pcov
       # Semua rilis Laravel 11.x punya advisory keamanan, jadi Composer 2.10+ memblokirnya. Hanya untuk lingkungan tes ini.
       - if: matrix.testbench == '9.*'
         run: composer config policy.advisories.block false
       - run: composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-update --no-interaction
       - run: composer update --prefer-stable --no-interaction --no-progress
-      - run: vendor/bin/phpunit
+      # Coverage hanya dihitung di satu kombinasi; ringkasannya ada di log job.
+      - run: vendor/bin/phpunit ${{ (matrix.php == '8.3' && matrix.testbench == '10.*') && '--coverage-text' || '' }}

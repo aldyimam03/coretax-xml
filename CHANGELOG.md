@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.5 (belum dirilis)
+
+- `examples/`: contoh XML hasil library (kode 04 dan pembeli paspor) dengan data dummy, dijaga tetap sinkron oleh tes.
+- README: badge (CI, versi Packagist, PHP, lisensi), bagian "Contoh hasil XML", catatan ekstensi PHP.
+- CI: ringkasan coverage (`--coverage-text`) di satu kombinasi; belum ada badge coverage karena butuh layanan eksternal.
+
 ## v0.2.4
 
 - Validasi: nama barang wajib (tidak boleh kosong atau spasi saja) dan satuan harus berformat `UM.nnnn` (DJP mewajibkan satuan dan memvalidasinya terhadap referensi; format saja yang dicek di sini supaya satuan baru dari DJP tidak ikut ditolak).

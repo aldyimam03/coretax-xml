@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="TaxInvoice.xsd">
+	<TIN>1091031210912281</TIN>
+	<ListOfTaxInvoice>
+		<TaxInvoice>
+			<TaxInvoiceDate>2026-12-21</TaxInvoiceDate>
+			<TaxInvoiceOpt>Normal</TaxInvoiceOpt>
+			<TrxCode>04</TrxCode>
+			<AddInfo/>
+			<CustomDoc/>
+			<CustomDocMonthYear/>
+			<RefDesc/>
+			<FacilityStamp/>
+			<SellerIDTKU>1091031210912281000000</SellerIDTKU>
+			<BuyerTin>0000000000000000</BuyerTin>
+			<BuyerDocument>Passport</BuyerDocument>
+			<BuyerCountry>SGP</BuyerCountry>
+			<BuyerDocumentNumber>A1234567</BuyerDocumentNumber>
+			<BuyerName>John Tan</BuyerName>
+			<BuyerAdress>Orchard Road, Singapore</BuyerAdress>
+			<BuyerEmail/>
+			<BuyerIDTKU>000000</BuyerIDTKU>
+			<ListOfGoodService>
+				<GoodService>
+					<Opt>A</Opt>
+					<Code>000000</Code>
+					<Name>Barang ABC</Name>
+					<Unit>UM.0021</Unit>
+					<Price>1000000</Price>
+					<Qty>2</Qty>
+					<TotalDiscount>0</TotalDiscount>
+					<TaxBase>2000000</TaxBase>
+					<OtherTaxBase>1833333.33</OtherTaxBase>
+					<VATRate>12</VATRate>
+					<VAT>220000</VAT>
+					<STLGRate>0</STLGRate>
+					<STLG>0</STLG>
+				</GoodService>
+			</ListOfGoodService>
+		</TaxInvoice>
+	</ListOfTaxInvoice>
+</TaxInvoiceBulk>

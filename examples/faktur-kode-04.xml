@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="TaxInvoice.xsd">
+	<TIN>1091031210912281</TIN>
+	<ListOfTaxInvoice>
+		<TaxInvoice>
+			<TaxInvoiceDate>2026-12-21</TaxInvoiceDate>
+			<TaxInvoiceOpt>Normal</TaxInvoiceOpt>
+			<TrxCode>04</TrxCode>
+			<AddInfo/>
+			<CustomDoc/>
+			<CustomDocMonthYear/>
+			<RefDesc/>
+			<FacilityStamp/>
+			<SellerIDTKU>1091031210912281000000</SellerIDTKU>
+			<BuyerTin>1091031210912281</BuyerTin>
+			<BuyerDocument>TIN</BuyerDocument>
+			<BuyerCountry>IDN</BuyerCountry>
+			<BuyerDocumentNumber/>
+			<BuyerName>PT Pembeli Contoh</BuyerName>
+			<BuyerAdress>Jl. Contoh No. 1, Jakarta</BuyerAdress>
+			<BuyerEmail>pembeli@contoh.id</BuyerEmail>
+			<BuyerIDTKU>1091031210912281000000</BuyerIDTKU>
+			<ListOfGoodService>
+				<GoodService>
+					<Opt>A</Opt>
+					<Code>000000</Code>
+					<Name>Barang ABC</Name>
+					<Unit>UM.0002</Unit>
+					<Price>12000000</Price>
+					<Qty>10</Qty>
+					<TotalDiscount>0</TotalDiscount>
+					<TaxBase>120000000</TaxBase>
+					<OtherTaxBase>110000000</OtherTaxBase>
+					<VATRate>12</VATRate>
+					<VAT>13200000</VAT>
+					<STLGRate>0</STLGRate>
+					<STLG>0</STLG>
+				</GoodService>
+				<GoodService>
+					<Opt>B</Opt>
+					<Code>000000</Code>
+					<Name>Jasa Konsultasi</Name>
+					<Unit>UM.0033</Unit>
+					<Price>1234567</Price>
+					<Qty>1</Qty>
+					<TotalDiscount>0</TotalDiscount>
+					<TaxBase>1234567</TaxBase>
+					<OtherTaxBase>1131686.42</OtherTaxBase>
+					<VATRate>12</VATRate>
+					<VAT>135802.37</VAT>
+					<STLGRate>0</STLGRate>
+					<STLG>0</STLG>
+				</GoodService>
+			</ListOfGoodService>
+		</TaxInvoice>
+	</ListOfTaxInvoice>
+</TaxInvoiceBulk>

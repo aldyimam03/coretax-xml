@@ -1,5 +1,10 @@
 # coretax-xml
 
+[![tests](https://github.com/aldyimam03/coretax-xml/actions/workflows/tests.yml/badge.svg)](https://github.com/aldyimam03/coretax-xml/actions/workflows/tests.yml)
+[![Versi Packagist](https://img.shields.io/packagist/v/aldyimam03/coretax-xml)](https://packagist.org/packages/aldyimam03/coretax-xml)
+[![PHP](https://img.shields.io/packagist/dependency-v/aldyimam03/coretax-xml/php)](https://packagist.org/packages/aldyimam03/coretax-xml)
+[![Lisensi](https://img.shields.io/packagist/l/aldyimam03/coretax-xml)](LICENSE)
+
 Library PHP untuk membuat file XML **impor Faktur Pajak Keluaran Coretax** dari data faktur. Angka pajak (DPP, PPN, PPnBM) dihitung dan divalidasi sebelum XML ditulis, jadi kesalahan ketahuan sebelum file diunggah.
 
 > **Status: v0.x, belum diuji dengan impor nyata ke Coretax.** Strukturnya mengikuti contoh resmi DJP (`Sample Faktur PK Template v.1.4`, diperbarui 1/03/2025) dan diuji terhadap contoh itu. DJP tidak mempublikasikan XSD. **Selalu periksa hasilnya sebelum mengunggah ke Coretax**: kamu yang bertanggung jawab atas isi faktur.
@@ -21,7 +26,7 @@ Untuk menguji tanpa data sungguhan, developer cukup memakai data contoh. Yang pa
 composer require aldyimam03/coretax-xml
 ```
 
-Butuh PHP 8.2+, `ext-bcmath`, dan `ext-xmlwriter`. Tidak ada dependensi lain. Laravel 11 dan 12 dikenali otomatis (facade `Coretax`), tapi Laravel tidak wajib.
+Butuh PHP 8.2+, `ext-bcmath`, dan `ext-xmlwriter` (cek dengan `php -m`; di Windows/Laragon aktifkan `extension=bcmath` di `php.ini`). Tidak ada dependensi lain. Laravel 11 dan 12 dikenali otomatis (facade `Coretax`), tapi Laravel tidak wajib.
 
 ## Pakai
 
@@ -65,6 +70,35 @@ Semua angka dibulatkan komersial (half-up) ke 2 desimal. Barang mewah: pakai kod
 ## Yang divalidasi
 
 TIN penjual 16 digit (tanpa titik/strip); pembeli ber-NPWP/NIK (`TIN`) pakai `buyer()` dengan ID TKU 22 digit, sedangkan pembeli tanpa NPWP (`National ID`, `Passport`, `Other ID`) pakai `buyerWithoutTin()` (NPWP diisi 16 nol dan ID TKU `000000`, nomor dokumen wajib, aturan DJP); kode negara pembeli dicek terhadap referensi DJP (Indonesia = `IDN`), maksimal 1.000 faktur per file, tanggal `YYYY-MM-DD`, kode transaksi 2 digit, ID TKU 22 digit, TIN pembeli 16 digit untuk dokumen `TIN`, minimal satu barang/jasa dengan nama terisi dan satuan berformat `UM.nnnn`, `TaxInvoiceOpt` = `Normal`, `Opt` barang/jasa `A` atau `B`, harga dan qty positif, harga/qty/diskon/tarif PPnBM maksimal 2 desimal, diskon tidak melebihi harga × qty, tarif PPN tepat 0, 11, atau 12 (nilai seperti 12.001 ditolak; kode 04 wajib 12), dan karakter kontrol, U+FFFE/U+FFFF, atau UTF-8 rusak di semua field teks. Angka manual dari `withAmounts()` harus sama persis dengan hasil hitung untuk kode 01, 04, dan 09; untuk kode lain PPN dan PPnBM boleh diisi nilai lain (aturan DJP), tetap maksimal 2 desimal.
+
+## Contoh hasil XML
+
+Folder [`examples/`](examples/) berisi XML yang benar-benar dihasilkan library ini, dengan data **dummy** (NPWP contoh dari DJP, bukan milik siapa pun; jangan diimpor ke Coretax apa adanya):
+
+- [`faktur-kode-04.xml`](examples/faktur-kode-04.xml): satu faktur kode 04 (DPP Nilai Lain) dengan dua baris, barang dan jasa.
+- [`faktur-pembeli-paspor.xml`](examples/faktur-pembeli-paspor.xml): pembeli asing tanpa NPWP (`buyerWithoutTin()`).
+
+Cuplikan dari baris pertama `faktur-kode-04.xml` (harga 12.000.000 × 10):
+
+```xml
+<GoodService>
+    <Opt>A</Opt>
+    <Code>000000</Code>
+    <Name>Barang ABC</Name>
+    <Unit>UM.0002</Unit>
+    <Price>12000000</Price>
+    <Qty>10</Qty>
+    <TotalDiscount>0</TotalDiscount>
+    <TaxBase>120000000</TaxBase>
+    <OtherTaxBase>110000000</OtherTaxBase>
+    <VATRate>12</VATRate>
+    <VAT>13200000</VAT>
+    <STLGRate>0</STLGRate>
+    <STLG>0</STLG>
+</GoodService>
+```
+
+Sumber kodenya ada di [`examples/examples.php`](examples/examples.php); buat ulang dengan `php examples/generate.php`. Sebuah tes memastikan file contoh selalu sama dengan hasil library saat ini.
 
 ## Memperbarui library
 
