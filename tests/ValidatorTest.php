@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CoretaxXml\Tests;
+
+use CoretaxXml\GoodService;
+use CoretaxXml\TaxInvoice;
+use CoretaxXml\ValidationException;
+use CoretaxXml\Validator;
+use PHPUnit\Framework\TestCase;
+
+final class ValidatorTest extends TestCase
+{
+    private const TIN = '1091031210912281';
+    private const IDTKU = '1091031210912281000000';
+
+    private function invoice(string $date = '2026-12-21', string $trx = '04'): TaxInvoice
+    {
+        return TaxInvoice::make(date: $date, trxCode: $trx)
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, name: 'PT Contoh')
+            ->item(name: 'Barang', unit: 'UM.0001', price: 15000, qty: 200, discount: 100000);
+    }
+
+    public function test_faktur_valid_tanpa_error(): void
+    {
+        $this->assertSame([], Validator::validate(self::TIN, [$this->invoice()]));
+    }
+
+    public function test_diskon_melebihi_harga_kali_qty(): void
+    {
+        $bad = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 300000, qty: 1, discount: 500000);
+
+        $errors = Validator::validate(self::TIN, [$this->invoice(), $this->invoice(), $bad]);
+
+        $this->assertSame(['Faktur ke-3, barang ke-1: diskon (500000) melebihi harga × qty (300000).'], $errors);
+    }
+
+    public function test_npwp_berpemisah_ditolak_dengan_petunjuk(): void
+    {
+        $errors = Validator::validate('09.123.456.7-891.000', [$this->invoice()]);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('tulis 16 digit tanpa pemisah', $errors[0]);
+    }
+
+    public function test_batas_seribu_faktur(): void
+    {
+        $this->assertSame([], Validator::validate(self::TIN, array_fill(0, 1000, $this->invoice())));
+
+        $errors = Validator::validate(self::TIN, array_fill(0, 1001, $this->invoice()));
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('1001', $errors[0]);
+    }
+
+    public function test_tanpa_faktur_atau_tanpa_barang_ditolak(): void
+    {
+        $this->assertCount(1, Validator::validate(self::TIN, []));
+
+        $kosong = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU);
+
+        $this->assertSame(['Faktur ke-1: tidak ada barang/jasa.'], Validator::validate(self::TIN, [$kosong]));
+    }
+
+    public function test_karakter_kontrol_ditolak_tetapi_simbol_xml_boleh(): void
+    {
+        $ok = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, name: 'A & B <C> "D"')
+            ->item(name: 'Kopi & Teh <paket>', unit: 'UM.0001', price: 1000, qty: 1);
+        $this->assertSame([], Validator::validate(self::TIN, [$ok]));
+
+        $bad = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU, name: "Nama\x01Buruk")
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+        $errors = Validator::validate(self::TIN, [$bad]);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('karakter kontrol', $errors[0]);
+    }
+
+    public function test_angka_manual_harus_sama_dengan_hasil_hitung(): void
+    {
+        $g = GoodService::make(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+        $cocok = $this->invoiceWith($g->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '110', stlg: '0'));
+        $salah = $this->invoiceWith($g->withAmounts(taxBase: '1000', otherTaxBase: '1000', vat: '111', stlg: '0'));
+
+        $this->assertSame([], Validator::validate(self::TIN, [$cocok]));
+        $this->assertSame(
+            ['Faktur ke-1, barang ke-1: angka manual VAT (111) tidak sama dengan hasil hitung (110).'],
+            Validator::validate(self::TIN, [$salah]),
+        );
+    }
+
+    public function test_tarif_12_dilaporkan_belum_didukung(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1, vatRate: 12);
+
+        $errors = Validator::validate(self::TIN, [$inv]);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('belum didukung', $errors[0]);
+    }
+
+    public function test_tanggal_trxcode_dan_idtku_tidak_valid(): void
+    {
+        $inv = TaxInvoice::make(date: '2026-02-30', trxCode: '7')
+            ->seller('123')
+            ->buyer(tin: '12345', idtku: '456')
+            ->item(name: 'Barang', unit: 'UM.0001', price: 1000, qty: 1);
+
+        $this->assertCount(5, Validator::validate(self::TIN, [$inv]));
+    }
+
+    public function test_validationexception_membawa_daftar_error(): void
+    {
+        $e = new ValidationException(['a', 'b']);
+
+        $this->assertSame(['a', 'b'], $e->getErrors());
+        $this->assertStringContainsString('2 error', $e->getMessage());
+    }
+
+    private function invoiceWith(GoodService $g): TaxInvoice
+    {
+        return TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->addItem($g);
+    }
+}
