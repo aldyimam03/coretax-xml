@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.4
+
+- Validasi: nama barang wajib (tidak boleh kosong atau spasi saja) dan satuan harus berformat `UM.nnnn` (DJP mewajibkan satuan dan memvalidasinya terhadap referensi; format saja yang dicek di sini supaya satuan baru dari DJP tidak ikut ditolak).
+- `Decimal::round()` dengan skala negatif kini melempar `InvalidArgumentException` yang jelas.
+- `XmlWriter` ditandai `@internal`: ia tidak memvalidasi, pakai `Coretax::taxInvoices()->...->toXml()`.
+- CI: Actions dipin ke SHA commit, `permissions: contents: read`, dan Dependabot untuk Actions dan Composer.
+
 ## v0.2.3
 
 - `Coretax::TEMPLATE_VERSION`, `Coretax::RULES_REVIEWED`, dan `Coretax::rulesReviewAgeDays()`: informasi lokal tentang versi aturan DJP yang dipakai. Tanpa koneksi internet dan tanpa memblokir apa pun.

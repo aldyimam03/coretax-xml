@@ -67,6 +67,10 @@ final class Decimal
     /** Pembulatan half away from zero. */
     public function round(int $scale = 2): self
     {
+        if ($scale < 0) {
+            throw new InvalidArgumentException('Skala pembulatan tidak boleh negatif.');
+        }
+
         $half = '0.' . str_repeat('0', $scale) . '5';
         $shifted = $this->isNegative()
             ? bcsub($this->value, $half, $scale + 1)

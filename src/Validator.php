@@ -165,6 +165,12 @@ final class Validator
         if (!in_array($g->opt, ['A', 'B'], true)) {
             $e[] = sprintf('%s: opt "%s" harus A (barang) atau B (jasa).', $p, Safe::text($g->opt));
         }
+        if (trim($g->name) === '') {
+            $e[] = "{$p}: nama barang wajib diisi.";
+        }
+        if (!preg_match('/^UM\.\d{4}$/D', $g->unit)) {
+            $e[] = sprintf('%s: satuan "%s" harus berformat UM.nnnn (mis. UM.0021 = Piece).', $p, Safe::text($g->unit));
+        }
         if ($g->price->compare($zero) <= 0) {
             $e[] = "{$p}: harga harus lebih dari 0.";
         }

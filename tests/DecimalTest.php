@@ -99,6 +99,13 @@ final class DecimalTest extends TestCase
         }
     }
 
+    public function test_round_dengan_skala_negatif_ditolak_dengan_pesan_jelas(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Decimal::of(5)->round(-1);
+    }
+
     public function test_scale_dan_tostring_eksak(): void
     {
         $this->assertSame(0, Decimal::of('12.00')->scale());

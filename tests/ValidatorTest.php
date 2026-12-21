@@ -275,6 +275,20 @@ final class ValidatorTest extends TestCase
         $this->assertSame(['Faktur ke-1, barang ke-2: bukan objek GoodService.'], Validator::validate(self::TIN, [$inv]));
     }
 
+    public function test_nama_dan_satuan_barang_wajib_dan_satuan_berformat_um(): void
+    {
+        $mk = fn (string $nama, string $satuan): TaxInvoice => TaxInvoice::make(date: '2026-12-21', trxCode: '04')
+            ->seller(self::IDTKU)
+            ->buyer(tin: self::TIN, idtku: self::IDTKU)
+            ->item(name: $nama, unit: $satuan, price: 1000, qty: 1);
+
+        $this->assertSame([], Validator::validate(self::TIN, [$mk('Barang', 'UM.0021')]));
+        $this->assertStringContainsString('nama barang', implode("\n", Validator::validate(self::TIN, [$mk('', 'UM.0001')])));
+        $this->assertStringContainsString('nama barang', implode("\n", Validator::validate(self::TIN, [$mk('   ', 'UM.0001')])));
+        $this->assertStringContainsString('satuan', implode("\n", Validator::validate(self::TIN, [$mk('Barang', '')])));
+        $this->assertStringContainsString('satuan', implode("\n", Validator::validate(self::TIN, [$mk('Barang', 'kg')])));
+    }
+
     public function test_validationexception_membawa_daftar_error(): void
     {
         $e = new ValidationException(['a', 'b']);

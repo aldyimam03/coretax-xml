@@ -6,7 +6,11 @@ namespace CoretaxXml;
 
 use XMLWriter as NativeXmlWriter;
 
-/** Menulis XML impor Faktur Pajak Keluaran dengan urutan elemen persis seperti contoh DJP v1.4. */
+/**
+ * Menulis XML impor Faktur Pajak Keluaran dengan urutan elemen persis seperti contoh DJP v1.4.
+ *
+ * @internal Tidak memvalidasi apa pun. Pakai `Coretax::taxInvoices()->...->toXml()`, yang selalu memvalidasi dulu.
+ */
 final class XmlWriter
 {
     /** @param list<TaxInvoice> $invoices */
